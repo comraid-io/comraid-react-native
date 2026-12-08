@@ -26,17 +26,13 @@ npm install   # .npmrc sets legacy-peer-deps (the local file:.. package trips np
 
 ## Native SDK artifacts
 
-Defaults (shipped with `@comraid/react-native`): Android `io.comraid:comraid:0.1.0`, iOS `ComRaid ~> 0.1.0`.
+Defaults (shipped with `@comraid/react-native`): Android `com.github.comraid-io:comraid-android:v0.1.0` from JitPack, iOS `ComRaid` `0.1.1` from Swift Package Manager.
 
-### Against published / mavenLocal artifacts
+### Against the released artifacts
 
-1. Publish Android to mavenLocal from a `comraid-android` checkout (skip once Central has `0.1.0`):
+1. Android: nothing to do. The Expo plugin adds JitPack to the generated project, and the released SDK is downloaded on the first build.
 
-   ```bash
-   ../scripts/publish-android-local.sh /path/to/comraid-android
-   ```
-
-2. Leave `COMRAID_IOS_PATH` unset so CocoaPods uses the released pin (trunk once published). Until trunk exists, use the local iOS override below.
+2. iOS: leave `COMRAID_IOS_PATH` unset. The podspec adds the ComRaid Swift package (Xcode 16 or later), and the Notification Service Extension takes the pod from the public GitHub repository.
 
 3. Prebuild and run:
 
@@ -49,7 +45,7 @@ Defaults (shipped with `@comraid/react-native`): Android `io.comraid:comraid:0.1
 
 ### Local source override (clean checkout before native publish)
 
-**Android:** publish the sibling checkout to mavenLocal (AGP mismatch blocks `includeBuild` into Expo apps):
+**Android:** publish the sibling checkout to mavenLocal (AGP mismatch blocks `includeBuild` into Expo apps), then set `COMRAID_ANDROID_LOCAL=1`, re-run prebuild, and build with `-PcomraidAndroidLocal=true`:
 
 ```bash
 ../scripts/publish-android-local.sh ../../comraid-Android

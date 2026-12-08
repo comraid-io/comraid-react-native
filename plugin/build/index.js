@@ -22,6 +22,7 @@ const {
   ensureBackgroundModes,
   ensureFirebaseMessagingDependency,
   ensureMavenLocalRepository,
+  ensureJitpackRepository,
   ensureNotificationColorMeta,
   modifyAppDelegate,
 } = require('./android-ios-helpers');
@@ -69,7 +70,15 @@ function withComRaid(config, options = {}) {
 
   config = withProjectBuildGradle(config, current => {
     if (current.modResults.language === 'groovy' || current.modResults.language === 'kt') {
-      current.modResults.contents = ensureMavenLocalRepository(current.modResults.contents);
+      let contents = ensureJitpackRepository(
+        current.modResults.contents,
+        current.modResults.language,
+      );
+      // A published build must not depend on the developer's ~/.m2, so this is opt-in.
+      if (android.useMavenLocal === true) {
+        contents = ensureMavenLocalRepository(contents);
+      }
+      current.modResults.contents = contents;
     }
     return current;
   });

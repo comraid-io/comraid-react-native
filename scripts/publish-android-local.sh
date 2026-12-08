@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publish io.comraid:comraid to mavenLocal from a comraid-android checkout.
-# Use this for RN local development when Maven Central is not available yet
-# (or when iterating on a native tip). Expo/RN hosts resolve via mavenLocal().
+# Use this for RN local development when iterating on a native tip. The RN SDK resolves
+# the released build from JitPack by default; build the app with
+# -PcomraidAndroidLocal=true to resolve this mavenLocal copy instead.
 set -euo pipefail
 
 root="${1:-}"
@@ -17,3 +18,4 @@ fi
 cd "${root}"
 ./gradlew :comraid:publishToMavenLocal --no-configuration-cache
 echo "Published io.comraid:comraid to mavenLocal from ${root}"
+echo "Build the app with -PcomraidAndroidLocal=true to use it."

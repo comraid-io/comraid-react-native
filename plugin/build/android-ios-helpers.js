@@ -346,6 +346,56 @@ allprojects {
 `;
 }
 
+const JITPACK_TAG = 'comraid-jitpack';
+const JITPACK_GROUP = 'com.github.comraid-io';
+
+/**
+ * The ComRaid Android SDK is published through JitPack. The consuming app's
+ * `allprojects.repositories` is what resolves it, so add a JitPack repository that only
+ * serves the comraid group (idempotent; leaves any existing JitPack entry alone, such as
+ * the unfiltered `www.jitpack.io` one in Expo's own template).
+ * @param {string} projectBuildGradle
+ * @param {'groovy' | 'kt'} [language]
+ */
+function ensureJitpackRepository(projectBuildGradle, language = 'groovy') {
+  if (
+    projectBuildGradle.includes('jitpack.io') ||
+    projectBuildGradle.includes(`@generated begin ${JITPACK_TAG}`)
+  ) {
+    return projectBuildGradle;
+  }
+  const repo =
+    language === 'kt'
+      ? `maven {
+            url = uri("https://jitpack.io")
+            content { includeGroup("${JITPACK_GROUP}") }
+        }`
+      : `maven {
+            url 'https://jitpack.io'
+            content { includeGroup '${JITPACK_GROUP}' }
+        }`;
+  const allprojectsReposBlock = /allprojects\s*\{[\s\S]*?repositories\s*\{/;
+  if (allprojectsReposBlock.test(projectBuildGradle)) {
+    return projectBuildGradle.replace(
+      allprojectsReposBlock,
+      match => `${match}
+        // @generated begin ${JITPACK_TAG}
+        ${repo}
+        // @generated end ${JITPACK_TAG}`,
+    );
+  }
+  return `${projectBuildGradle.trimEnd()}
+
+// @generated begin ${JITPACK_TAG}
+allprojects {
+    repositories {
+        ${repo}
+    }
+}
+// @generated end ${JITPACK_TAG}
+`;
+}
+
 module.exports = {
   MESSAGING_SERVICE,
   POST_NOTIFICATIONS,
@@ -357,5 +407,6 @@ module.exports = {
   ensureFirebaseMessagingDependency,
   ensureNotificationColorMeta,
   ensureMavenLocalRepository,
+  ensureJitpackRepository,
   modifyAppDelegate,
 };

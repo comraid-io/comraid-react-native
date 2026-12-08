@@ -133,6 +133,16 @@ function notificationServiceEntitlements(storageSuiteName) {
 const COMRAID_POD_PATH_TAG = 'comraid-pod-path';
 
 /**
+ * The ComRaid iOS SDK release the Notification Service Extension links when no local
+ * checkout is set. Keep in step with the Swift package requirement in ReactNativeComraid.podspec.
+ * The app itself gets the SDK through Swift Package Manager; the extension is a separate
+ * binary and cannot use that package reference, so it takes the same release as a pod from
+ * the public GitHub repository (the pod is not on CocoaPods trunk).
+ */
+const COMRAID_IOS_VERSION = '0.1.1';
+const COMRAID_IOS_GIT_URL = 'https://github.com/comraid-io/comraid-ios.git';
+
+/**
  * Pins `ComRaid` to a local checkout so CocoaPods does not need trunk (idempotent).
  * @param {string} podfile
  * @param {string} comraidPath Path to the comraid-ios repo (relative to ios/)
@@ -144,7 +154,10 @@ function applyComraidPodPathOverride(podfile, comraidPath) {
     return podfile;
   }
   const escaped = trimmed.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  // ReactNativeComraid.podspec links the SDK through Swift Package Manager unless this
+  // variable is set, so set it here too: the app must not get ComRaid twice.
   const block = `# @generated begin ${COMRAID_POD_PATH_TAG}
+ENV['COMRAID_IOS_PATH'] ||= '${escaped}'
 pod 'ComRaid', :path => '${escaped}'
 # @generated end ${COMRAID_POD_PATH_TAG}
 `;
@@ -156,7 +169,8 @@ pod 'ComRaid', :path => '${escaped}'
 }
 
 /**
- * Adds a Podfile target so the extension links the ComRaid pod (idempotent).
+ * Adds a Podfile target so the extension links ComRaid, from a local checkout when
+ * `comraidPath` is set, else from the public GitHub repository at COMRAID_IOS_VERSION (idempotent).
  * @param {string} podfile
  * @param {{ comraidPath?: string }} [options]
  */
@@ -168,8 +182,9 @@ function addNotificationServicePodTarget(podfile, options = {}) {
     typeof options.comraidPath === 'string' ? options.comraidPath.trim() : '';
   const podLine = trimmed
     ? `  pod 'ComRaid', :path => '${trimmed.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
-    : `  pod 'ComRaid'`;
-  // Top level, beside the app target; version comes from ReactNativeComraid unless :path is set.
+    : `  pod 'ComRaid', :git => '${COMRAID_IOS_GIT_URL}', :tag => '${COMRAID_IOS_VERSION}'`;
+  // Top level, beside the app target. The app links ComRaid through Swift Package Manager
+  // (ReactNativeComraid.podspec); only this extension target takes the pod.
   return `${podfile.trimEnd()}
 
 # @generated begin ${PODFILE_TAG}
@@ -335,6 +350,7 @@ module.exports = {
   addNotificationServicePodTarget,
   addNotificationServiceTarget,
   applyComraidPodPathOverride,
+  COMRAID_IOS_VERSION,
   ensureAppGroupEntitlement,
   notificationServiceEntitlements,
   notificationServicePlist,

@@ -611,11 +611,11 @@ final class NotificationService: UNNotificationServiceExtension {
 }
 ```
 
-and link `ComRaid` to it in your `Podfile`, outside the app target:
+and link `ComRaid` to it in your `Podfile`, outside the app target. The app target gets the SDK through Swift Package Manager, and the pod is not on CocoaPods trunk, so use the public repository:
 
 ```ruby
 target 'NotificationService' do
-  pod 'ComRaid'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'
 end
 ```
 
@@ -651,7 +651,7 @@ Zero-hand-edit happy path: add the plugin, point at `google-services.json`, set 
 }
 ```
 
-Optional iOS local override while developing: `ios.comraidPath` (path to the `comraid-ios` checkout, relative to generated `ios/`). Android local tips use [`scripts/publish-android-local.sh`](./scripts/publish-android-local.sh) → mavenLocal. See [Native SDK versions](#native-sdk-versions).
+Optional iOS local override while developing: `ios.comraidPath` (path to the `comraid-ios` checkout, relative to generated `ios/`). Android local tips use [`scripts/publish-android-local.sh`](./scripts/publish-android-local.sh) → mavenLocal, with `-PcomraidAndroidLocal=true`. See [Native SDK versions](#native-sdk-versions).
 
 You may also pass `android.googleServicesFile` as a plugin option (same path). The plugin:
 
@@ -664,24 +664,52 @@ You may also pass `android.googleServicesFile` as a plugin option (same path). T
 - Sets `aps-environment` (`development` for `sandbox`, `production` for `production`) from `ios.apnsEnvironment`
 - With `ios.storageSuiteName`, adds the App Group entitlement on the main app (pass the same id to `initialize`)
 - Wires AppDelegate for APNs token + `UNUserNotificationCenter` delegate via `RNComraidPushDelegate` (disable with `ios.wireAppDelegate: false` for bare apps that install the delegate themselves)
-- With `ios.notificationServiceExtension: true`, adds a `ComRaidNotificationService` Notification Service Extension (bundle id `<app bundle id>.ComRaidNotificationService`) that shows push images/action buttons and sends the delivered ACK via `RemoteNotificationDisplay.enrich` (bakes in `storageSuiteName` + App Group entitlement), links it to the `ComRaid` pod, and registers it with EAS Build (`extra.eas.build.experimental.ios.appExtensions`). It signs with `ios.appleTeamId` (plugin option or Expo `ios.appleTeamId`), else the app target's team. If your Podfile pins `ComRaid` to a `:path` or `:git` source, give the `ComRaidNotificationService` target the same source.
+- With `ios.notificationServiceExtension: true`, adds a `ComRaidNotificationService` Notification Service Extension (bundle id `<app bundle id>.ComRaidNotificationService`) that shows push images/action buttons and sends the delivered ACK via `RemoteNotificationDisplay.enrich` (bakes in `storageSuiteName` + App Group entitlement), links it to the `ComRaid` pod (from the public repository at the same release), and registers it with EAS Build (`extra.eas.build.experimental.ios.appExtensions`). It signs with `ios.appleTeamId` (plugin option or Expo `ios.appleTeamId`), else the app target's team. If you use a local checkout (`ios.comraidPath`), the extension uses the same `:path`.
 
 App ID is passed at runtime via `initialize`, not only in the plugin. Create the Firebase project / APNs key in the provider consoles; the plugin only applies the native wiring.
 
 ## Native SDK versions
 
-Pinned release coords (match Android/iOS `0.1.0`):
+The native SDKs come from their public release channels, pinned to the releases this version was built against:
 
-| Platform | Default |
-|----------|---------|
-| Android | `io.comraid:comraid:0.1.0` (`android/build.gradle`; override with Gradle property `comraidAndroidVersion`) |
-| iOS | `ComRaid ~> 0.1.0` (`ReactNativeComraid.podspec`) |
+| Platform | Source | Default |
+|----------|--------|---------|
+| Android | [JitPack](https://jitpack.io/#comraid-io/comraid-android) | `com.github.comraid-io:comraid-android:v0.1.0` (`android/build.gradle`; override with the Gradle property `comraidAndroidVersion`) |
+| iOS | Swift Package Manager | `https://github.com/comraid-io/comraid-ios.git`, `upToNextMinorVersion` from `0.1.1` (`ReactNativeComraid.podspec`) |
 
-`android/build.gradle` resolves through `mavenLocal()` then Maven Central. The Expo config plugin also injects `mavenLocal()` into the host `allprojects.repositories` block. Direct `includeBuild` of `comraid-android` is not supported against Expo’s AGP (SDK ships AGP 9; Expo apps use 8.x) — use mavenLocal instead.
+Both releases include Live activities and Countdown and Pinned notifications.
 
-> **Live activities need a native SDK version that includes them.** The default pins above predate Live activities: until the next Android and iOS SDK releases are published, use the local override below or the bridge will not compile against the older SDKs.
+### Android: JitPack
 
-> **Countdown and pinned notifications also need newer native SDKs.** `showCountdown`, `pinned`, `removeNotification`, `countdownEndsAt` and `pinnedUntil` call APIs that earlier native builds, including earlier local `0.1.0` builds, do not have. Republish to mavenLocal (Android) and re-run `pod install` against the checkout (iOS).
+`android/build.gradle` resolves the SDK from JitPack, through a repository that serves only the `com.github.comraid-io` group. The app that consumes this package decides how its dependencies are resolved, so it needs that repository too:
+
+- **Expo:** the config plugin adds it to the host `allprojects.repositories` (once, and not if the app already declares JitPack).
+- **Bare React Native:** add this to the root `android/build.gradle`:
+
+  ```groovy
+  allprojects {
+    repositories {
+      maven {
+        url 'https://jitpack.io'
+        content { includeGroup 'com.github.comraid-io' }
+      }
+    }
+  }
+  ```
+
+- **Apps that use `dependencyResolutionManagement` with `FAIL_ON_PROJECT_REPOS`:** declare the same repository in `settings.gradle` instead.
+
+### iOS: Swift Package Manager
+
+`ReactNativeComraid.podspec` uses React Native's `spm_dependency` to add the ComRaid Swift package to the pod, so no CocoaPods `ComRaid` pod is needed in the app target. This needs Xcode 16 or later (the package uses Swift tools 6.0) and the standard React Native `Podfile`, which calls `react_native_post_install`. React Native warns about static linking; `USE_FRAMEWORKS=dynamic pod install` avoids it.
+
+The `ComRaid` pod is not on CocoaPods trunk. A Notification Service Extension is a separate binary that cannot use the app's package reference, so the Expo plugin links it from the public repository at the same release:
+
+```ruby
+target 'ComRaidNotificationService' do
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'
+end
+```
 
 ### Local override (development)
 
@@ -692,15 +720,16 @@ Pinned release coords (match Android/iOS `0.1.0`):
 # equivalent: (cd ../comraid-android && ./gradlew :comraid:publishToMavenLocal)
 ```
 
-Then build the RN / Expo app as usual (no extra Gradle properties).
+Then build with `-PcomraidAndroidLocal=true` (or set `comraidAndroidLocal=true` in the app's `gradle.properties`). That makes `android/build.gradle` use `mavenLocal()` and the `io.comraid:comraid` coordinate instead of JitPack. With the Expo plugin, also set the plugin option `android.useMavenLocal: true` so the generated project can read `~/.m2` (it is off by default, so published builds never depend on it). Direct `includeBuild` of `comraid-android` is not supported against Expo's AGP (the SDK ships AGP 9; Expo apps use 8.x), so use mavenLocal.
 
-**iOS — CocoaPods path:** until the pod is on trunk, pin a checkout in the Podfile (and keep the NSE target in sync):
+**iOS — local checkout:** set the environment variable `COMRAID_IOS_PATH` to a `comraid-ios` checkout whenever you run `pod install`. The podspec then uses the `ComRaid` pod from the Podfile instead of Swift Package Manager. In a Podfile:
 
 ```ruby
+ENV['COMRAID_IOS_PATH'] ||= '../comraid-ios'
 pod 'ComRaid', :path => '../comraid-ios'
 ```
 
-Expo: set plugin option `ios.comraidPath` (path relative to the generated `ios/` directory). The config plugin injects the Podfile override and uses the same `:path` for `ComRaidNotificationService`.
+Expo: set plugin option `ios.comraidPath` (path relative to the generated `ios/` directory). The config plugin writes both lines above into the Podfile and uses the same `:path` for `ComRaidNotificationService`.
 
 Bare React Native without the Expo plugin: add the Podfile lines yourself after autolinking.
 

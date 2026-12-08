@@ -163,7 +163,12 @@ test('Notification Service Extension Podfile target links ComRaid once', async (
 	);
 	const podfile = "target 'App' do\n  use_expo_modules!\nend\n";
 	const next = addNotificationServicePodTarget(podfile);
-	assert.match(next, new RegExp(`target '${NSE_TARGET_NAME}' do\\n  pod 'ComRaid'\\nend`));
+	assert.match(
+		next,
+		new RegExp(
+			`target '${NSE_TARGET_NAME}' do\\n  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'\\nend`,
+		),
+	);
 	assert.ok(next.startsWith(podfile.trimEnd()));
 	assert.equal(addNotificationServicePodTarget(next), next);
 });

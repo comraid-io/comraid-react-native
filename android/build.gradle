@@ -37,10 +37,24 @@ if (file("../node_modules/react-native").exists()) {
   }
 }
 
+// Local native-SDK development: publish with scripts/publish-android-local.sh and
+// build with -PcomraidAndroidLocal=true (or set it in gradle.properties).
+def comraidUseLocal = findProperty('comraidAndroidLocal')?.toString() == 'true'
+
 repositories {
-  mavenLocal()
+  if (comraidUseLocal) {
+    mavenLocal()
+  }
   google()
   mavenCentral()
+  // Native SDK (comraid-io/comraid-android) is served by JitPack. Content-filtered
+  // so JitPack can never shadow any other artifact.
+  maven {
+    url 'https://jitpack.io'
+    content {
+      includeGroup 'com.github.comraid-io'
+    }
+  }
 }
 
 android {
@@ -65,12 +79,18 @@ dependencies {
   implementation "com.facebook.react:react-android"
 
   // Prefer a settings.gradle `include ':comraid'` (or Expo plugin
-  // android.comraidPath → includeBuild + dependency substitution). Else Maven
-  // coords (mavenLocal() first, then Central once published).
+  // android.comraidPath -> includeBuild + dependency substitution). Otherwise:
+  //  - default: JitPack  com.github.comraid-io:comraid-android:<git tag>
+  //    (JitPack flattens the single published module to the repo coordinate)
+  //  - -PcomraidAndroidLocal=true: io.comraid:comraid:<version> from mavenLocal()
+  // Override the version with -PcomraidAndroidVersion=... (tag for JitPack,
+  // e.g. v0.1.0; plain version e.g. 0.1.0 for local).
   def localComraid = rootProject.findProject(":comraid")
   if (localComraid != null) {
     implementation localComraid
-  } else {
+  } else if (comraidUseLocal) {
     implementation "io.comraid:comraid:${findProperty('comraidAndroidVersion') ?: '0.1.0'}"
+  } else {
+    implementation "com.github.comraid-io:comraid-android:${findProperty('comraidAndroidVersion') ?: 'v0.1.0'}"
   }
 }

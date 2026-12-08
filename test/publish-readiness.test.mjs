@@ -6,19 +6,51 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-test('Android native SDK defaults to released 0.1.0 and resolves mavenLocal', () => {
+test('Android native SDK defaults to the released JitPack build; mavenLocal is opt-in', () => {
 	const gradle = fs.readFileSync(path.join(root, 'android/build.gradle'), 'utf8');
-	assert.match(gradle, /mavenLocal\(\)/);
 	assert.match(
 		gradle,
-		/com\.comraid:comraid:\$\{findProperty\('comraidAndroidVersion'\) \?: '0\.1\.0'\}/,
+		/com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: 'v0\.1\.0'\}/,
 	);
+	assert.match(gradle, /https:\/\/jitpack\.io/);
+	assert.match(gradle, /includeGroup 'com\.github\.comraid-io'/);
+	// Local development keeps working, behind -PcomraidAndroidLocal=true.
+	assert.match(gradle, /comraidAndroidLocal/);
+	assert.match(gradle, /io\.comraid:comraid:\$\{findProperty\('comraidAndroidVersion'\) \?: '0\.1\.0'\}/);
 	assert.doesNotMatch(gradle, /0\.1\.0-SNAPSHOT/);
 });
 
-test('iOS podspec pins ComRaid ~> 0.1.0', () => {
+test('iOS podspec takes ComRaid from Swift Package Manager, or the pod for a local path', () => {
 	const podspec = fs.readFileSync(path.join(root, 'ReactNativeComraid.podspec'), 'utf8');
-	assert.match(podspec, /dependency "ComRaid", "~> 0\.1\.0"/);
+	assert.match(podspec, /spm_dependency\(spec,/);
+	assert.match(podspec, /url: "https:\/\/github\.com\/comraid-io\/comraid-ios\.git"/);
+	assert.match(podspec, /products: \["ComRaid"\]/);
+	assert.match(podspec, /COMRAID_IOS_PATH/);
+	assert.doesNotMatch(podspec, /dependency "ComRaid", "~> 0\.1\.0"/);
+});
+
+test('Swift package requirement and the extension pod tag name the same SDK release', async () => {
+	const podspec = fs.readFileSync(path.join(root, 'ReactNativeComraid.podspec'), 'utf8');
+	const { COMRAID_IOS_VERSION } = await import('../plugin/build/notification-service-extension.js');
+	assert.ok(
+		podspec.includes(`minimumVersion: "${COMRAID_IOS_VERSION}"`),
+		`podspec minimumVersion must be ${COMRAID_IOS_VERSION}`,
+	);
+});
+
+test('Expo plugin adds a comraid-only JitPack repository, once', async () => {
+	const { ensureJitpackRepository } = await import('../plugin/build/android-ios-helpers.js');
+	const gradle = `allprojects {\n  repositories {\n    google()\n    mavenCentral()\n  }\n}\n`;
+	const once = ensureJitpackRepository(gradle);
+	assert.match(once, /allprojects \{[\s\S]*url 'https:\/\/jitpack\.io'/);
+	assert.match(once, /includeGroup 'com\.github\.comraid-io'/);
+	assert.equal(ensureJitpackRepository(once), once);
+	assert.match(ensureJitpackRepository(gradle, 'kt'), /url = uri\("https:\/\/jitpack\.io"\)/);
+	// An app that already declares JitPack (Expo's template has an unfiltered www.jitpack.io) is left alone.
+	const expoTemplate = `allprojects {\n  repositories {\n    google()\n    maven { url 'https://www.jitpack.io' }\n  }\n}\n`;
+	assert.equal(ensureJitpackRepository(expoTemplate), expoTemplate);
+	const existing = `allprojects {\n  repositories {\n    maven { url 'https://jitpack.io' }\n  }\n}\n`;
+	assert.equal(ensureJitpackRepository(existing), existing);
 });
 
 test('Expo plugin documents local native path overrides for Android and iOS', async () => {
@@ -30,6 +62,8 @@ test('Expo plugin documents local native path overrides for Android and iOS', as
 	const podfile = `platform :ios, '15.0'\n\ntarget 'App' do\n  use_react_native!\nend\n`;
 	const withPath = applyComraidPodPathOverride(podfile, '../comraid-ios');
 	assert.match(withPath, /pod 'ComRaid',\s*:path => '\.\.\/comraid-ios'/);
+	// The podspec links the SDK through Swift Package Manager unless this is set.
+	assert.match(withPath, /ENV\['COMRAID_IOS_PATH'\] \|\|= '\.\.\/comraid-ios'/);
 	assert.equal(applyComraidPodPathOverride(withPath, '../comraid-ios'), withPath);
 
 	const nse = addNotificationServicePodTarget(withPath, { comraidPath: '../comraid-ios' });

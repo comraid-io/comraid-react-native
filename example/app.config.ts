@@ -66,6 +66,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 					defaultChannelId: 'comraid-example',
 					defaultChannelName: 'ComRaid Example',
 					smallIconResourceName: 'ic_launcher',
+					// COMRAID_ANDROID_LOCAL=1: resolve a local checkout published with
+					// scripts/publish-android-local.sh (also build with -PcomraidAndroidLocal=true).
+					useMavenLocal: process.env.COMRAID_ANDROID_LOCAL === '1',
 					...(googleServicesFile ? { googleServicesFile } : {}),
 				},
 				ios: {
