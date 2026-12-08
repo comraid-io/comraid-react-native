@@ -387,7 +387,7 @@ Android and iOS (pause/resume/list below).
 | `options.durationMs` | `number` | yes | Positive duration in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` |
-| `options.showCountdown` | `boolean` | no | Default `false`. Live countdown while the timer runs (Android only); `durationMs` at most 24 hours |
+| `options.showCountdown` | `boolean` | no | Default `false`. Live countdown while the timer runs: a notification chronometer on Android, a Live Activity on iOS 16.2+ (the app needs the ComRaid widget, see below); `durationMs` at most 24 hours |
 
 **Returns:** `Promise<ScheduleResult>`
 
@@ -481,8 +481,10 @@ One-shot options on a push or a Local notification. They are not Live activities
 
 | | Android | iOS |
 |---|---------|-----|
-| Countdown (`showCountdown`, or `content.push.countdown`) | Live countdown to the end moment. A push is removed at zero; a timer's countdown is replaced by its "time's up" notification, and pause / cancel remove it | Ordinary notification |
+| Countdown (`showCountdown`, or `content.push.countdown`) | Live countdown to the end moment. A push is removed at zero; a timer's countdown is replaced by its "time's up" notification, and pause / cancel remove it | A Live Activity with a ticking countdown (timers on iOS 16.2+, pushes on iOS 17.2+) when the app has the ComRaid widget; otherwise an ordinary notification |
 | Pinned (`pinned`, or `content.push.pinned`) | Ongoing notification, best effort: Android 14+ lets users swipe it away in most cases, and it is not re-posted | Ordinary notification |
+
+On iOS the countdown is drawn by a Widget Extension in your app, which is Swift code JavaScript cannot add: include `ComRaidCountdownLiveActivity()` from the `ComRaidWidgets` product of the [iOS SDK](https://github.com/comraid-io/comraid-ios#countdown-and-pinned-notifications) in it and set `NSSupportsLiveActivities`. Without it the notification stays ordinary.
 
 A Pinned Notification is removed by a tap (body or action button), its time limit (default 8 hours, at most 24 hours) or your app. With a countdown as well, the countdown end replaces the pinned limit. Both platforms accept the options and report `countdownEndsAt` / `pinnedUntil` on received events. A push arriving on Android after its countdown has ended is not shown. For Data-only Notifications the options take effect when you call `presentNotification`.
 
