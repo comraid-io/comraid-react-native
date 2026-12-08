@@ -398,7 +398,7 @@ export default function App() {
 				<Section title="6. Countdown / pinned">
 					<Text style={styles.muted}>
 						{Platform.OS === 'ios'
-							? 'iOS shows an ordinary notification: it has no live countdown here and ignores pinning.'
+							? 'iOS draws the countdown as a Live Activity only when the app has the ComRaid widget extension (this example does not), so it shows an ordinary notification. Pinning is ignored.'
 							: 'Android shows a live countdown and keeps a pinned notification ongoing (best effort: Android 14+ usually lets you swipe it away).'}
 					</Text>
 					<Row

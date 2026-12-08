@@ -58,8 +58,9 @@ export interface TimerOptions {
 	precision?: SchedulePrecision;
 	fallbackPolicy?: FallbackPolicy;
 	/**
-	 * Show a live countdown while the timer runs (`durationMs` at most 24 hours). Android only;
-	 * iOS shows an ordinary notification when the timer ends.
+	 * Show a live countdown while the timer runs (`durationMs` at most 24 hours): a notification
+	 * chronometer on Android, a Live Activity on iOS 16.2+ when the app has the ComRaid widget.
+	 * Otherwise iOS shows only the ordinary notification when the timer ends.
 	 */
 	showCountdown?: boolean;
 }
