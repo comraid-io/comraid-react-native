@@ -71,6 +71,6 @@ dependencies {
   if (localComraid != null) {
     implementation localComraid
   } else {
-    implementation "com.comraid:comraid:${findProperty('comraidAndroidVersion') ?: '0.1.0'}"
+    implementation "io.comraid:comraid:${findProperty('comraidAndroidVersion') ?: '0.1.0'}"
   }
 }

@@ -14,7 +14,7 @@ Canonical docs: [docs.comraid.io/sdks/react-native](https://docs.comraid.io/sdks
 - Android API 24 or newer
 - Android needs Firebase (`google-services.json`); iOS needs an APNs key/cert in your Apple developer account. Expo apps: the config plugin wires Gradle / AppDelegate for the happy path (see below)
 - Expo development or production builds for Expo apps; Expo Go cannot load this native module
-- Native SDKs: Android `com.comraid:comraid`, iOS `ComRaid`. Contact Attributes require Login (`external_user_id`); delivery ACKs follow the native SDK enqueue/flush path.
+- Native SDKs: Android `io.comraid:comraid`, iOS `ComRaid`. Contact Attributes require Login (`external_user_id`); delivery ACKs follow the native SDK enqueue/flush path.
 
 ## Getting started
 
@@ -369,7 +369,7 @@ Schedules a local notification at a future trigger time.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data` |
+| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs` (see [Countdown and pinned](#countdown-and-pinned-notifications)) |
 | `options.triggerAt` | `Date \| number` | yes | Future `Date` or Unix time in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` when exact is unavailable |
@@ -387,6 +387,7 @@ Android and iOS (pause/resume/list below).
 | `options.durationMs` | `number` | yes | Positive duration in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` |
+| `options.showCountdown` | `boolean` | no | Default `false`. Live countdown while the timer runs (Android only); `durationMs` at most 24 hours |
 
 **Returns:** `Promise<ScheduleResult>`
 
@@ -428,7 +429,7 @@ Lists persisted timers (`running` / `paused` / `cancelled` / `completed`).
 
 #### `cancel(id: string): Promise<void>`
 
-Cancels a pending local schedule by notification id.
+Cancels a pending local schedule by notification id, and removes that Local notification if it is already showing.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -474,6 +475,47 @@ await ComRaid.cancel(scheduled.id);
 
 Exact alarms are platform opt-in (host permissions / policy). Defaults are inexact.
 
+### Countdown and pinned notifications
+
+One-shot options on a push or a Local notification. They are not Live activities: nothing can update them.
+
+| | Android | iOS |
+|---|---------|-----|
+| Countdown (`showCountdown`, or `content.push.countdown`) | Live countdown to the end moment. A push is removed at zero; a timer's countdown is replaced by its "time's up" notification, and pause / cancel remove it | Ordinary notification |
+| Pinned (`pinned`, or `content.push.pinned`) | Ongoing notification, best effort: Android 14+ lets users swipe it away in most cases, and it is not re-posted | Ordinary notification |
+
+A Pinned Notification is removed by a tap (body or action button), its time limit (default 8 hours, at most 24 hours) or your app. With a countdown as well, the countdown end replaces the pinned limit. Both platforms accept the options and report `countdownEndsAt` / `pinnedUntil` on received events. A push arriving on Android after its countdown has ended is not shown. For Data-only Notifications the options take effect when you call `presentNotification`.
+
+```ts
+await ComRaid.startTimer({
+  notification: { id: 'sale', title: 'Sale over', body: 'The offer has ended.' },
+  durationMs: 10 * 60 * 1000,
+  showCountdown: true,
+});
+
+await ComRaid.schedule({
+  notification: {
+    id: 'order',
+    title: 'Order on the way',
+    body: 'Arriving soon.',
+    pinned: true,
+    pinnedDurationMs: 60 * 60 * 1000,
+  },
+  triggerAt: Date.now() + 5_000,
+});
+await ComRaid.cancel('order');
+```
+
+#### `removeNotification(id: string): Promise<void>`
+
+Removes a shown push from the device. Does nothing when it is not showing. For Local notifications use `cancel`.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `id` | `string` | yes | The receive event's `deliveryId` (Test sends have none) |
+
+**Returns:** `Promise<void>`
+
 ## Types
 
 Exported from `@comraid/react-native` (see `src/index.ts`):
@@ -518,6 +560,8 @@ RNFirebase-shaped event from `onMessage`, `setBackgroundMessageHandler`, `onNoti
 | `threadId` | `string?` | Thread / tag for grouping |
 | `androidChannelId` | `string?` | Category channel (carried on both platforms when sent) |
 | `priority` | `'high' \| 'normal'?` | Always set on received events; default `'high'` |
+| `countdownEndsAt` | `number \| null?` | Countdown end, Unix epoch ms. Always set on received events; `null` without a countdown |
+| `pinnedUntil` | `number \| null?` | When the pin ends, Unix epoch ms. Always set on received events; `null` when not pinned |
 
 ## Errors
 
@@ -617,7 +661,7 @@ You may also pass `android.googleServicesFile` as a plugin option (same path). T
 - Declares `POST_NOTIFICATIONS`
 - Registers `com.comraid.android.internal.ComraidMessagingService` for FCM (disable with `android.includeMessagingService: false` if the host subclasses it)
 - Adds iOS `UIBackgroundModes` `remote-notification`
-- Sets `aps-environment` when `ios.apnsEnvironment` is `sandbox` or `production`
+- Sets `aps-environment` (`development` for `sandbox`, `production` for `production`) from `ios.apnsEnvironment`
 - With `ios.storageSuiteName`, adds the App Group entitlement on the main app (pass the same id to `initialize`)
 - Wires AppDelegate for APNs token + `UNUserNotificationCenter` delegate via `RNComraidPushDelegate` (disable with `ios.wireAppDelegate: false` for bare apps that install the delegate themselves)
 - With `ios.notificationServiceExtension: true`, adds a `ComRaidNotificationService` Notification Service Extension (bundle id `<app bundle id>.ComRaidNotificationService`) that shows push images/action buttons and sends the delivered ACK via `RemoteNotificationDisplay.enrich` (bakes in `storageSuiteName` + App Group entitlement), links it to the `ComRaid` pod, and registers it with EAS Build (`extra.eas.build.experimental.ios.appExtensions`). It signs with `ios.appleTeamId` (plugin option or Expo `ios.appleTeamId`), else the app target's team. If your Podfile pins `ComRaid` to a `:path` or `:git` source, give the `ComRaidNotificationService` target the same source.
@@ -630,12 +674,14 @@ Pinned release coords (match Android/iOS `0.1.0`):
 
 | Platform | Default |
 |----------|---------|
-| Android | `com.comraid:comraid:0.1.0` (`android/build.gradle`; override with Gradle property `comraidAndroidVersion`) |
+| Android | `io.comraid:comraid:0.1.0` (`android/build.gradle`; override with Gradle property `comraidAndroidVersion`) |
 | iOS | `ComRaid ~> 0.1.0` (`ReactNativeComraid.podspec`) |
 
 `android/build.gradle` resolves through `mavenLocal()` then Maven Central. The Expo config plugin also injects `mavenLocal()` into the host `allprojects.repositories` block. Direct `includeBuild` of `comraid-android` is not supported against Expo’s AGP (SDK ships AGP 9; Expo apps use 8.x) — use mavenLocal instead.
 
 > **Live activities need a native SDK version that includes them.** The default pins above predate Live activities: until the next Android and iOS SDK releases are published, use the local override below or the bridge will not compile against the older SDKs.
+
+> **Countdown and pinned notifications also need newer native SDKs.** `showCountdown`, `pinned`, `removeNotification`, `countdownEndsAt` and `pinnedUntil` call APIs that earlier native builds, including earlier local `0.1.0` builds, do not have. Republish to mavenLocal (Android) and re-run `pod install` against the checkout (iOS).
 
 ### Local override (development)
 
@@ -660,7 +706,7 @@ Bare React Native without the Expo plugin: add the Podfile lines yourself after 
 
 ## Example app
 
-See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playground that exercises the public methods (initialize, permission, register, login, Properties/Attributes, receive events, present/ACKs, schedule/timer). Dev client only (not Expo Go). Setup notes in [`example/README.md`](./example/README.md).
+See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playground that exercises the public methods (initialize, permission, register, login, Properties/Attributes, receive events, present/ACKs, schedule/timer, countdown/pinned/remove). Dev client only (not Expo Go). Setup notes in [`example/README.md`](./example/README.md).
 
 ## Releasing
 

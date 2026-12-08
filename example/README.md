@@ -2,7 +2,7 @@
 
 Expo SDK **57** / React Native **0.86** / New Architecture playground for [`@comraid/react-native`](../README.md).
 
-Use it to learn the public methods: initialize → permission → register → login → Properties/Attributes → receive events → present/ACKs → local schedule/timer.
+Use it to learn the public methods: initialize → permission → register → login → Properties/Attributes → receive events → present/ACKs → local schedule/timer → countdown/pinned (iOS shows an ordinary notification).
 
 Expo Go is **not** supported (native TurboModule). Use a **dev client** / `expo run:*` build.
 
@@ -19,12 +19,14 @@ cp /path/to/google-services.json ./google-services.json
 # Ensure the sibling package is built
 (cd .. && npm run prepare)
 
-npm install
+npm install   # .npmrc sets legacy-peer-deps (the local file:.. package trips npm's peer resolver)
 ```
+
+`google-services.json` is gitignored. Without it the app still builds and launches, but Android has no Firebase app, so there is no FCM token or remote push. It can live elsewhere: set `GOOGLE_SERVICES_JSON=/path/to/google-services.json`. Re-run `npx expo prebuild --clean` after adding it.
 
 ## Native SDK artifacts
 
-Defaults (shipped with `@comraid/react-native`): Android `com.comraid:comraid:0.1.0`, iOS `ComRaid ~> 0.1.0`.
+Defaults (shipped with `@comraid/react-native`): Android `io.comraid:comraid:0.1.0`, iOS `ComRaid ~> 0.1.0`.
 
 ### Against published / mavenLocal artifacts
 
@@ -50,14 +52,14 @@ Defaults (shipped with `@comraid/react-native`): Android `com.comraid:comraid:0.
 **Android:** publish the sibling checkout to mavenLocal (AGP mismatch blocks `includeBuild` into Expo apps):
 
 ```bash
-../scripts/publish-android-local.sh ../../../sdks-integration-comraid-android
+../scripts/publish-android-local.sh ../../comraid-Android
 ```
 
-**iOS:** set `COMRAID_IOS_PATH` (relative to generated `ios/`). Example for sibling worktrees under `comraid-io/.worktrees/`:
+**iOS:** set `COMRAID_IOS_PATH` (relative to generated `ios/`). Example for a sibling checkout:
 
 ```bash
 # example/.env
-COMRAID_IOS_PATH=../../../sdks-integration-comraid-ios
+COMRAID_IOS_PATH=../../../comraid-Ios
 ```
 
 `app.config.ts` forwards that to plugin option `ios.comraidPath` (Podfile + NSE `:path`).
@@ -76,6 +78,20 @@ Metro with the already-built app:
 ```bash
 npx expo start --dev-client
 ```
+
+## Simulated push on the iOS simulator
+
+After granting notification permission, with a booted simulator:
+
+```bash
+cat > /tmp/push.apns <<'JSON'
+{ "aps": { "alert": { "title": "Test push", "body": "Hello from simctl" }, "sound": "default", "mutable-content": 1 },
+  "cr_delivery_id": "test-delivery", "cr_attribution_token": "test-token" }
+JSON
+xcrun simctl push booted io.comraid.example /tmp/push.apns
+```
+
+The ids are made up, so the server will not accept their ACKs.
 
 ## Happy path in the UI
 

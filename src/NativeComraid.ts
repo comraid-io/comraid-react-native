@@ -48,6 +48,8 @@ export type NativeRemoteMessage = {
 	threadId?: string;
 	androidChannelId?: string;
 	priority?: 'high' | 'normal';
+	countdownEndsAt?: number;
+	pinnedUntil?: number;
 };
 
 export type NativeLiveActivity = {
@@ -130,6 +132,8 @@ export interface Spec extends TurboModule {
 		precision: string,
 		fallbackPolicy: string,
 		dataJson: string,
+		pinned: boolean,
+		pinnedDurationMs: number,
 	): Promise<NativeScheduleResult>;
 	startTimer(
 		id: string,
@@ -139,12 +143,17 @@ export interface Spec extends TurboModule {
 		precision: string,
 		fallbackPolicy: string,
 		dataJson: string,
+		showCountdown: boolean,
+		pinned: boolean,
+		pinnedDurationMs: number,
 	): Promise<NativeScheduleResult>;
 	pauseTimer(id: string): Promise<NativeTimer>;
 	resumeTimer(id: string): Promise<NativeTimer>;
 	cancelTimer(id: string): Promise<void>;
 	timers(): Promise<ReadonlyArray<NativeTimer>>;
 	cancel(id: string): Promise<void>;
+	/** Removes a shown push; `id` is the receive event's delivery id. */
+	removeNotification(id: string): Promise<void>;
 	pendingSchedules(): Promise<ReadonlyArray<NativePendingSchedule>>;
 }
 

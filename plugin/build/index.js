@@ -132,7 +132,9 @@ function withComRaid(config, options = {}) {
 
   if (ios.apnsEnvironment === 'sandbox' || ios.apnsEnvironment === 'production') {
     config = withEntitlementsPlist(config, current => {
-      current.modResults['aps-environment'] = ios.apnsEnvironment;
+      // Apple's entitlement values are `development` / `production`; `sandbox` yields no token.
+      current.modResults['aps-environment'] =
+        ios.apnsEnvironment === 'sandbox' ? 'development' : 'production';
       return current;
     });
   }

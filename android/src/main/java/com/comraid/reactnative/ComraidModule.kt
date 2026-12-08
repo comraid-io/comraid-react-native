@@ -441,12 +441,14 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     precision: String,
     fallbackPolicy: String,
     dataJson: String,
+    pinned: Boolean,
+    pinnedDurationMs: Double,
     promise: Promise,
   ) = resolve(promise) {
     scheduleResult(
       ComRaid.schedule(
         ComRaidScheduleRequest(
-          notification = notification(id, title, body, dataJson),
+          notification = notification(id, title, body, dataJson, pinned, pinnedDurationMs),
           triggerAtMillis = triggerAtMillis.toLong(),
           precision = precision(precision),
           fallbackPolicy = fallback(fallbackPolicy),
@@ -463,14 +465,18 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     precision: String,
     fallbackPolicy: String,
     dataJson: String,
+    showCountdown: Boolean,
+    pinned: Boolean,
+    pinnedDurationMs: Double,
     promise: Promise,
   ) = resolve(promise) {
     scheduleResult(
       ComRaid.startTimer(
-        notification = notification(id, title, body, dataJson),
+        notification = notification(id, title, body, dataJson, pinned, pinnedDurationMs),
         durationMillis = durationMillis.toLong(),
         precision = precision(precision),
         fallbackPolicy = fallback(fallbackPolicy),
+        showCountdown = showCountdown,
       )
     )
   }
@@ -498,6 +504,11 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
 
   override fun cancel(id: String, promise: Promise) = resolve(promise) {
     ComRaid.cancel(id)
+    null
+  }
+
+  override fun removeNotification(id: String, promise: Promise) = resolve(promise) {
+    ComRaid.removeNotification(id)
     null
   }
 
@@ -597,6 +608,8 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
       event.threadId?.let { putString("threadId", it) }
       event.androidChannelId?.let { putString("androidChannelId", it) }
       putString("priority", event.priority)
+      event.countdownEndsAt?.let { putDouble("countdownEndsAt", it.toDouble()) }
+      event.pinnedUntil?.let { putDouble("pinnedUntil", it.toDouble()) }
       putMap(
         "data",
         Arguments.createMap().apply {
@@ -662,15 +675,33 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
       threadId = json.optString("threadId").takeIf { it.isNotBlank() },
       androidChannelId = json.optString("androidChannelId").takeIf { it.isNotBlank() },
       priority = json.optString("priority").takeIf { it == "high" || it == "normal" } ?: "high",
+      countdownEndsAt = json.optLong("countdownEndsAt").takeIf { it > 0 },
+      pinnedUntil = json.optLong("pinnedUntil").takeIf { it > 0 },
     )
   }
 
-  private fun notification(id: String, title: String, body: String, dataJson: String): ComRaidNotification {
+  private fun notification(
+    id: String,
+    title: String,
+    body: String,
+    dataJson: String,
+    pinned: Boolean,
+    pinnedDurationMs: Double,
+  ): ComRaidNotification {
     val json = JSONObject(dataJson)
     val data = buildMap {
       json.keys().forEach { key -> put(key, json.getString(key)) }
     }
-    return ComRaidNotification(id = id, title = title, body = body, data = data)
+    return ComRaidNotification(
+      id = id,
+      title = title,
+      body = body,
+      data = data,
+      pinned = pinned,
+      // JS sends 0 for "use the default".
+      pinnedDurationMillis = pinnedDurationMs.toLong().takeIf { it > 0 }
+        ?: ComRaidNotification.DEFAULT_PINNED_DURATION_MILLIS,
+    )
   }
 
   private fun jsonObjectToMap(json: JSONObject): Map<String, Any?> = buildMap {

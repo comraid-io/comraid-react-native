@@ -36,6 +36,13 @@ export interface NotificationContent {
 	title: string;
 	body: string;
 	data?: Readonly<Record<string, string>>;
+	/**
+	 * Pinned Notification. Android only, best effort (Android 14+ lets users swipe it away in most
+	 * cases); iOS shows an ordinary notification.
+	 */
+	pinned?: boolean;
+	/** How long a `pinned` notification stays once shown. Default 8 hours, at most 24 hours. */
+	pinnedDurationMs?: number;
 }
 
 export interface ScheduleOptions {
@@ -50,6 +57,11 @@ export interface TimerOptions {
 	durationMs: number;
 	precision?: SchedulePrecision;
 	fallbackPolicy?: FallbackPolicy;
+	/**
+	 * Show a live countdown while the timer runs (`durationMs` at most 24 hours). Android only;
+	 * iOS shows an ordinary notification when the timer ends.
+	 */
+	showCountdown?: boolean;
 }
 
 export type TimerState = 'running' | 'paused' | 'cancelled' | 'completed';
@@ -129,6 +141,16 @@ export interface RemoteMessage {
 	androidChannelId?: string;
 	/** Always `'high' | 'normal'` on received events (default `'high'`). */
 	priority?: 'high' | 'normal';
+	/**
+	 * Countdown Notification end, Unix epoch milliseconds. Received events always set it
+	 * (`null` when the push has no countdown).
+	 */
+	countdownEndsAt?: number | null;
+	/**
+	 * When a Pinned Notification stops being pinned, Unix epoch milliseconds. Received events always
+	 * set it (`null` when not pinned).
+	 */
+	pinnedUntil?: number | null;
 }
 
 /** How an In-app message is laid out (wire values). */
@@ -275,6 +297,11 @@ function optionalPresentationString(value: unknown): string | undefined {
 	return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
+/** Native omits (iOS and Android) unset instants; JS always reports them as `null`. */
+function epochMillisOrNull(value: unknown): number | null {
+	return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
 function parseRemoteMessage(raw: unknown): RemoteMessage {
 	const value = (raw ?? {}) as Record<string, unknown>;
 	const dataRaw = value.data;
@@ -318,6 +345,8 @@ function parseRemoteMessage(raw: unknown): RemoteMessage {
 		threadId: optionalPresentationString(value.threadId),
 		androidChannelId: optionalPresentationString(value.androidChannelId),
 		priority: value.priority === 'high' || value.priority === 'normal' ? value.priority : undefined,
+		countdownEndsAt: epochMillisOrNull(value.countdownEndsAt),
+		pinnedUntil: epochMillisOrNull(value.pinnedUntil),
 	};
 }
 
@@ -339,6 +368,18 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 	function validateNotification(notification: NotificationContent) {
 		if (!notification.id.trim()) throw new TypeError('notification.id must not be empty');
 		if (!notification.title.trim()) throw new TypeError('notification.title must not be empty');
+	}
+
+	/** Native pinned arguments. A duration of 0 means the native default (8 hours). */
+	function pinnedArgs(notification: NotificationContent): [boolean, number] {
+		if (!notification.pinned) return [false, 0];
+		const duration = notification.pinnedDurationMs;
+		if (duration === undefined) return [true, 0];
+		// The 24 hour maximum is enforced by the native SDKs.
+		if (!Number.isFinite(duration) || duration < 1) {
+			throw new TypeError('notification.pinnedDurationMs must be positive');
+		}
+		return [true, duration];
 	}
 
 	function dataJson(data: NotificationContent['data']) {
@@ -762,6 +803,7 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 					options.precision ?? 'inexact',
 					options.fallbackPolicy ?? 'fail',
 					dataJson(options.notification.data),
+					...pinnedArgs(options.notification),
 				),
 			);
 		},
@@ -780,6 +822,8 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 					options.precision ?? 'inexact',
 					options.fallbackPolicy ?? 'fail',
 					dataJson(options.notification.data),
+					options.showCountdown === true,
+					...pinnedArgs(options.notification),
 				),
 			);
 		},
@@ -806,6 +850,15 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 		async cancel(id: string): Promise<void> {
 			if (!id.trim()) throw new TypeError('id must not be empty');
 			await native().cancel(id);
+		},
+
+		/**
+		 * Remove a shown push from the device. `id` is the receive event's `deliveryId` (Test sends
+		 * have none). Does nothing when it is not showing. For Local notifications use `cancel`.
+		 */
+		async removeNotification(id: string): Promise<void> {
+			if (!id?.trim()) throw new TypeError('id must not be empty');
+			await native().removeNotification(id);
 		},
 
 		async pendingSchedules(): Promise<PendingSchedule[]> {

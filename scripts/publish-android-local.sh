@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish com.comraid:comraid to mavenLocal from a comraid-android checkout.
+# Publish io.comraid:comraid to mavenLocal from a comraid-android checkout.
 # Use this for RN local development when Maven Central is not available yet
 # (or when iterating on a native tip). Expo/RN hosts resolve via mavenLocal().
 set -euo pipefail
@@ -16,4 +16,4 @@ fi
 
 cd "${root}"
 ./gradlew :comraid:publishToMavenLocal --no-configuration-cache
-echo "Published com.comraid:comraid to mavenLocal from ${root}"
+echo "Published io.comraid:comraid to mavenLocal from ${root}"

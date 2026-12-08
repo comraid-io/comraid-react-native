@@ -1,13 +1,8 @@
 #import "RNComraid.h"
 
 @import ComRaid;
-#import <React/RCTBridge.h>
 #import <React/RCTBridgeModule.h>
 #import <React/RCTUtils.h>
-
-@interface RCTBridge (RNComraidCurrent)
-+ (RCTBridge *)currentBridge;
-@end
 
 static NSDictionary *RNComraidData(NSString *json, NSError **error)
 {
@@ -41,14 +36,13 @@ static void (^RNComraidVoidCompletion(RCTPromiseResolveBlock resolve, RCTPromise
   };
 }
 
+// Bridgeless (New Architecture) has no `[RCTBridge currentBridge]`; React hands each module this instead.
+static RCTCallableJSModules *RNComraidCallableJSModules;
+
 static void RNComraidEmitDeviceEvent(NSString *name, NSDictionary *body)
 {
-  RCTBridge *bridge = [RCTBridge currentBridge];
-  if (bridge == nil) {
-    return;
-  }
   NSArray *args = body != nil ? @[ name, body ] : @[ name ];
-  [bridge enqueueJSCall:@"RCTDeviceEventEmitter" method:@"emit" args:args completion:NULL];
+  [RNComraidCallableJSModules invokeModule:@"RCTDeviceEventEmitter" method:@"emit" withArgs:args];
 }
 
 static void RNComraidEnsureEventEmitter(void)
@@ -64,6 +58,11 @@ static void RNComraidEnsureEventEmitter(void)
 @implementation RNComraid
 
 RCT_EXPORT_MODULE(Comraid)
+
+- (void)setCallableJSModules:(RCTCallableJSModules *)callableJSModules
+{
+  RNComraidCallableJSModules = callableJSModules;
+}
 
 - (void)configure:(NSString *)appId
       apiBaseURL:(NSString *)apiBaseURL
@@ -324,6 +323,8 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
        precision:(NSString *)precision
   fallbackPolicy:(NSString *)fallbackPolicy
         dataJson:(NSString *)dataJson
+          pinned:(BOOL)pinned
+pinnedDurationMs:(double)pinnedDurationMs
          resolve:(RCTPromiseResolveBlock)resolve
           reject:(RCTPromiseRejectBlock)reject
 {
@@ -340,6 +341,8 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
                       requestedPrecision:precision
                           fallbackPolicy:fallbackPolicy
                                 userInfo:userInfo
+                                  pinned:pinned
+                    pinnedDurationMillis:pinnedDurationMs
                               completion:^(NSDictionary *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
@@ -356,6 +359,9 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
          precision:(NSString *)precision
     fallbackPolicy:(NSString *)fallbackPolicy
           dataJson:(NSString *)dataJson
+     showCountdown:(BOOL)showCountdown
+            pinned:(BOOL)pinned
+  pinnedDurationMs:(double)pinnedDurationMs
            resolve:(RCTPromiseResolveBlock)resolve
             reject:(RCTPromiseRejectBlock)reject
 {
@@ -372,6 +378,9 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
                         requestedPrecision:precision
                             fallbackPolicy:fallbackPolicy
                                   userInfo:userInfo
+                             showCountdown:showCountdown
+                                    pinned:pinned
+                      pinnedDurationMillis:pinnedDurationMs
                                 completion:^(NSDictionary *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
@@ -443,6 +452,13 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
       resolve(nil);
     }
   }];
+}
+
+- (void)removeNotification:(NSString *)id
+                   resolve:(RCTPromiseResolveBlock)resolve
+                    reject:(RCTPromiseRejectBlock)reject
+{
+  [[ComraidBridge shared] removeNotificationWithId:id completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)pendingSchedules:(RCTPromiseResolveBlock)resolve

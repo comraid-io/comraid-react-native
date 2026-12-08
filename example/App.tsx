@@ -14,9 +14,11 @@ import {
 } from 'react-native';
 
 import { loadConfig, type ExampleConfig } from './src/config';
-import { makeLogEntry, type LogEntry } from './src/eventLog';
+import { makeLogEntry, onBackgroundMessage, type LogEntry } from './src/eventLog';
 
 type ReadyState = 'booting' | 'ready' | 'config-error';
+
+const PINNED_ID = 'pinned-example';
 
 export default function App() {
 	const [ready, setReady] = useState<ReadyState>('booting');
@@ -43,8 +45,9 @@ export default function App() {
 				pushLog('ok', label, result === undefined ? undefined : result);
 				return result;
 			} catch (error) {
+				// Logged, not rethrown: button handlers have nothing to catch it with.
 				pushLog('error', label, error instanceof Error ? error.message : error);
-				throw error;
+				return undefined;
 			} finally {
 				setBusy(false);
 			}
@@ -73,9 +76,16 @@ export default function App() {
 						defaultChannelName: 'ComRaid Example',
 						smallIconResourceName: 'ic_launcher',
 					},
-					ios: { apnsEnvironment: next.apnsEnvironment },
+					ios: {
+						apnsEnvironment: next.apnsEnvironment,
+						// Same App Group as app.config.ts, shared with the Notification Service Extension.
+						storageSuiteName: 'group.io.comraid.example.comraid',
+					},
 				});
 
+				unsubs.push(
+					onBackgroundMessage(message => pushLog('event', 'backgroundMessage', message)),
+				);
 				unsubs.push(
 					ComRaid.onMessage(message => {
 						setLastMessage(message);
@@ -381,6 +391,61 @@ export default function App() {
 								await ComRaid.cancel(id);
 								return { cancelled: id };
 							})
+						}
+					/>
+				</Section>
+
+				<Section title="6. Countdown / pinned">
+					<Text style={styles.muted}>
+						{Platform.OS === 'ios'
+							? 'iOS shows an ordinary notification: it has no live countdown here and ignores pinning.'
+							: 'Android shows a live countdown and keeps a pinned notification ongoing (best effort: Android 14+ usually lets you swipe it away).'}
+					</Text>
+					<Row
+						label="countdown timer (60s)"
+						disabled={busy}
+						onPress={() =>
+							run('startTimer showCountdown', () =>
+								ComRaid.startTimer({
+									notification: {
+										id: `countdown-${Date.now()}`,
+										title: 'Countdown example',
+										body: "Time's up",
+									},
+									durationMs: 60_000,
+									showCountdown: true,
+								}),
+							)
+						}
+					/>
+					<Row
+						label="pinned notification (+5s, 10 min)"
+						disabled={busy}
+						onPress={() =>
+							run('schedule pinned', () =>
+								ComRaid.schedule({
+									notification: {
+										id: PINNED_ID,
+										title: 'Pinned example',
+										body: 'Tap, remove, or wait 10 minutes',
+										pinned: true,
+										pinnedDurationMs: 10 * 60_000,
+									},
+									triggerAt: Date.now() + 5_000,
+								}),
+							)
+						}
+					/>
+					<Row
+						label="remove pinned (cancel)"
+						disabled={busy}
+						onPress={() => run('cancel pinned', () => ComRaid.cancel(PINNED_ID))}
+					/>
+					<Row
+						label="removeNotification (last push)"
+						disabled={busy || !lastMessage?.deliveryId}
+						onPress={() =>
+							run('removeNotification', () => ComRaid.removeNotification(lastMessage!.deliveryId!))
 						}
 					/>
 				</Section>
