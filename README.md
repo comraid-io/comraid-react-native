@@ -14,7 +14,7 @@ Canonical docs: [docs.comraid.io/sdks/react-native](https://docs.comraid.io/sdks
 - Android API 24 or newer
 - Android needs Firebase (`google-services.json`); iOS needs an APNs key/cert in your Apple developer account. Expo apps: the config plugin wires Gradle / AppDelegate for the happy path (see below)
 - Expo development or production builds for Expo apps; Expo Go cannot load this native module
-- Native SDKs: Android `io.comraid:comraid`, iOS `ComRaid`. Contact Attributes require Login (`external_user_id`); delivery ACKs follow the native SDK enqueue/flush path.
+- Native SDKs: Android `com.github.comraid-io:comraid-android`, iOS `ComRaid`. Contact Attributes require Login (`external_user_id`); delivery ACKs follow the native SDK enqueue/flush path.
 
 ## Getting started
 
@@ -676,7 +676,7 @@ The native SDKs come from their public release channels, pinned to the releases 
 
 | Platform | Source | Default |
 |----------|--------|---------|
-| Android | [JitPack](https://jitpack.io/#comraid-io/comraid-android) | `com.github.comraid-io:comraid-android:v0.1.0` (`android/build.gradle`; override with the Gradle property `comraidAndroidVersion`) |
+| Android | [JitPack](https://jitpack.io/#comraid-io/comraid-android) | `com.github.comraid-io:comraid-android:v0.2.0` (`android/build.gradle`; override with the Gradle property `comraidAndroidVersion`) |
 | iOS | Swift Package Manager | `https://github.com/comraid-io/comraid-ios.git`, `upToNextMinorVersion` from `0.1.1` (`ReactNativeComraid.podspec`) |
 
 Both releases include Live activities and Countdown and Pinned notifications.
@@ -722,7 +722,7 @@ end
 # equivalent: (cd ../comraid-android && ./gradlew :comraid:publishToMavenLocal)
 ```
 
-Then build with `-PcomraidAndroidLocal=true` (or set `comraidAndroidLocal=true` in the app's `gradle.properties`). That makes `android/build.gradle` use `mavenLocal()` and the `io.comraid:comraid` coordinate instead of JitPack. With the Expo plugin, also set the plugin option `android.useMavenLocal: true` so the generated project can read `~/.m2` (it is off by default, so published builds never depend on it). Direct `includeBuild` of `comraid-android` is not supported against Expo's AGP (the SDK ships AGP 9; Expo apps use 8.x), so use mavenLocal.
+Then build with `-PcomraidAndroidLocal=true` (or set `comraidAndroidLocal=true` in the app's `gradle.properties`). That makes `android/build.gradle` use `mavenLocal()` and the plain version (for example `0.2.0`) instead of the JitPack tag. With the Expo plugin, also set the plugin option `android.useMavenLocal: true` so the generated project can read `~/.m2` (it is off by default, so published builds never depend on it). Direct `includeBuild` of `comraid-android` is not supported against Expo's AGP (the SDK ships AGP 9; Expo apps use 8.x), so use mavenLocal.
 
 **iOS — local checkout:** set the environment variable `COMRAID_IOS_PATH` to a `comraid-ios` checkout whenever you run `pod install`. The podspec then uses the `ComRaid` pod from the Podfile instead of Swift Package Manager. In a Podfile:
 
