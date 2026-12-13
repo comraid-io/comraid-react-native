@@ -27,6 +27,12 @@ const {
   modifyAppDelegate,
 } = require('./android-ios-helpers');
 const {
+  addCountdownWidgetPodTarget,
+  addCountdownWidgetTarget,
+  addEasWidgetExtension,
+  writeCountdownWidgetFiles,
+} = require('./countdown-widget');
+const {
   addEasAppExtension,
   addNotificationServicePodTarget,
   addNotificationServiceTarget,
@@ -162,6 +168,10 @@ function withComRaid(config, options = {}) {
     config = withNotificationServiceExtension(config, ios, iosComraidPath);
   }
 
+  if (ios.countdownWidget === true) {
+    config = withCountdownWidget(config, ios, iosComraidPath);
+  }
+
   return config;
 }
 
@@ -201,6 +211,49 @@ function withNotificationServiceExtension(config, ios, comraidPath = '') {
   ]);
   config = withXcodeProject(config, current => {
     addNotificationServiceTarget(current.modResults, {
+      bundleIdentifier,
+      developmentTeam: ios.appleTeamId ?? config.ios?.appleTeamId,
+      ...versions,
+    });
+    return current;
+  });
+  return config;
+}
+
+/**
+ * The Live Activity widget that draws a timer's countdown on the Lock Screen and in the Dynamic Island.
+ * Off by default: it adds an extension target to the app, which needs its own signing profile.
+ */
+function withCountdownWidget(config, ios, comraidPath = '') {
+  const bundleIdentifier = config.ios?.bundleIdentifier;
+  if (!bundleIdentifier) {
+    throw new Error('@comraid/react-native: ios.countdownWidget needs expo.ios.bundleIdentifier');
+  }
+  const versions = {
+    version: config.version ?? '1.0.0',
+    buildNumber: config.ios?.buildNumber ?? '1',
+  };
+  config = addEasWidgetExtension(config, bundleIdentifier);
+  config = withInfoPlist(config, current => {
+    current.modResults.NSSupportsLiveActivities = true;
+    return current;
+  });
+  config = withDangerousMod(config, [
+    'ios',
+    current => {
+      const iosRoot = current.modRequest.platformProjectRoot;
+      writeCountdownWidgetFiles(iosRoot, versions);
+      const podfilePath = path.join(iosRoot, 'Podfile');
+      const podfile = fs.readFileSync(podfilePath, 'utf8');
+      fs.writeFileSync(
+        podfilePath,
+        addCountdownWidgetPodTarget(podfile, { comraidPath: comraidPath || undefined }),
+      );
+      return current;
+    },
+  ]);
+  config = withXcodeProject(config, current => {
+    addCountdownWidgetTarget(current.modResults, {
       bundleIdentifier,
       developmentTeam: ios.appleTeamId ?? config.ios?.appleTeamId,
       ...versions,
