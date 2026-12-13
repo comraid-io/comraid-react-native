@@ -20,6 +20,7 @@ import com.comraid.android.listeners.RemoteMessageListener
 import com.comraid.android.listeners.TokenRefreshListener
 import com.comraid.android.models.ComRaidNotification
 import com.comraid.android.models.ComRaidScheduleRequest
+import com.comraid.android.models.CountdownStyle
 import com.comraid.android.models.DeviceProperties
 import com.comraid.android.models.FallbackPolicy
 import com.comraid.android.models.InAppButton
@@ -466,6 +467,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     fallbackPolicy: String,
     dataJson: String,
     showCountdown: Boolean,
+    countdownStyle: String,
     pinned: Boolean,
     pinnedDurationMs: Double,
     promise: Promise,
@@ -477,6 +479,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
         precision = precision(precision),
         fallbackPolicy = fallback(fallbackPolicy),
         showCountdown = showCountdown,
+        countdownStyle = if (countdownStyle == "rightSide") CountdownStyle.RIGHT_SIDE else CountdownStyle.TOP,
       )
     )
   }

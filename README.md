@@ -387,6 +387,7 @@ Android and iOS (pause/resume/list below).
 | `options.durationMs` | `number` | yes | Positive duration in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` |
+| `options.countdownStyle` | `'top' \| 'rightSide'` | no | Default `'top'`. With `showCountdown`: `top` keeps the countdown in the header and ends with the timer's notification; `rightSide` puts it beside the title and body, leaves it at `00:00` until tapped or swiped away, and posts no second notification. Without a Live Activity, iOS falls back to the ordinary end notification |
 | `options.showCountdown` | `boolean` | no | Default `false`. Live countdown while the timer runs: a notification chronometer on Android, a Live Activity on iOS 16.2+ (the app needs the ComRaid widget, see below); `durationMs` at most 24 hours |
 
 **Returns:** `Promise<ScheduleResult>`
@@ -490,9 +491,10 @@ A Pinned Notification is removed by a tap (body or action button), its time limi
 
 ```ts
 await ComRaid.startTimer({
-  notification: { id: 'sale', title: 'Sale over', body: 'The offer has ended.' },
+  notification: { id: 'sale', title: 'Flash sale', body: 'Everything is 30% off.' },
   durationMs: 10 * 60 * 1000,
   showCountdown: true,
+  countdownStyle: 'rightSide',
 });
 
 await ComRaid.schedule({
@@ -617,7 +619,7 @@ and link `ComRaid` to it in your `Podfile`, outside the app target. The app targ
 
 ```ruby
 target 'NotificationService' do
-  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.1'
 end
 ```
 
@@ -677,7 +679,7 @@ The native SDKs come from their public release channels, pinned to the releases 
 | Platform | Source | Default |
 |----------|--------|---------|
 | Android | [JitPack](https://jitpack.io/#comraid-io/comraid-android) | `com.github.comraid-io:comraid-android:v0.2.0` (`android/build.gradle`; override with the Gradle property `comraidAndroidVersion`) |
-| iOS | Swift Package Manager | `https://github.com/comraid-io/comraid-ios.git`, `upToNextMinorVersion` from `0.1.1` (`ReactNativeComraid.podspec`) |
+| iOS | Swift Package Manager | `https://github.com/comraid-io/comraid-ios.git`, exactly `0.2.1` (`ReactNativeComraid.podspec`) |
 
 Both releases include Live activities and Countdown and Pinned notifications.
 
@@ -709,7 +711,7 @@ The `ComRaid` pod is not on CocoaPods trunk. A Notification Service Extension is
 
 ```ruby
 target 'ComRaidNotificationService' do
-  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.1'
 end
 ```
 
@@ -741,13 +743,13 @@ See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playgrou
 
 ## Releasing
 
-Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.1.0`).
+Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.2.0`).
 
 ```sh
 npm run check
 npm run pack:dry-run   # npm pack --dry-run + publint
-git tag 0.1.0
-git push origin 0.1.0
+git tag 0.2.0
+git push origin 0.2.0
 ```
 
 Actual `npm publish` is owned by the launch tracker (npm org / domain readiness). Draft GitHub Actions: [`.github/workflows/release-publish.yml`](./.github/workflows/release-publish.yml) — enablement blocked on [v1-tracker #35](https://github.com/comraid-io/planning/blob/main/.scratch/v1-tracker/issues/35-ci-github-actions-sdk-repos.md).

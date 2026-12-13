@@ -2,6 +2,9 @@ import type { Spec } from './NativeComraid';
 
 export type SchedulePrecision = 'inexact' | 'exact';
 export type FallbackPolicy = 'fail' | 'useInexact';
+
+/** Where a countdown rests: in the notification header (`top`), or beside the title and body at `00:00`. */
+export type CountdownStyle = 'top' | 'rightSide';
 export type APNsEnvironment = 'sandbox' | 'production';
 
 export interface ConfigureOptions {
@@ -63,6 +66,12 @@ export interface TimerOptions {
 	 * Otherwise iOS shows only the ordinary notification when the timer ends.
 	 */
 	showCountdown?: boolean;
+	/**
+	 * Where the countdown sits, with `showCountdown`. `top` (the default) puts it in the header and removes
+	 * the notification at zero. `rightSide` puts it beside the title and body and leaves it at 00:00
+	 * until it is tapped or swiped away, with no second notification.
+	 */
+	countdownStyle?: CountdownStyle;
 }
 
 export type TimerState = 'running' | 'paused' | 'cancelled' | 'completed';
@@ -814,6 +823,10 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 			if (!Number.isFinite(options.durationMs) || options.durationMs <= 0) {
 				throw new TypeError('durationMs must be positive');
 			}
+			const countdownStyle = options.countdownStyle ?? 'top';
+			if (countdownStyle !== 'top' && countdownStyle !== 'rightSide') {
+				throw new TypeError("countdownStyle must be 'top' or 'rightSide'");
+			}
 			return result(
 				await native().startTimer(
 					options.notification.id,
@@ -824,6 +837,7 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 					options.fallbackPolicy ?? 'fail',
 					dataJson(options.notification.data),
 					options.showCountdown === true,
+					countdownStyle,
 					...pinnedArgs(options.notification),
 				),
 			);

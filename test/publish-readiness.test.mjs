@@ -33,8 +33,8 @@ test('Swift package requirement and the extension pod tag name the same SDK rele
 	const podspec = fs.readFileSync(path.join(root, 'ReactNativeComraid.podspec'), 'utf8');
 	const { COMRAID_IOS_VERSION } = await import('../plugin/build/notification-service-extension.js');
 	assert.ok(
-		podspec.includes(`minimumVersion: "${COMRAID_IOS_VERSION}"`),
-		`podspec minimumVersion must be ${COMRAID_IOS_VERSION}`,
+		podspec.includes(`exactVersion", version: "${COMRAID_IOS_VERSION}"`),
+		`podspec must pin exactly ${COMRAID_IOS_VERSION}`,
 	);
 });
 
@@ -88,7 +88,7 @@ test('Expo plugin documents local native path overrides for Android and iOS', as
 
 test('package scripts cover npm pack and publint dry runs', () => {
 	const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-	assert.equal(pkg.version, '0.1.0');
+	assert.equal(pkg.version, '0.2.0');
 	assert.match(pkg.scripts['pack:check'], /npm pack --dry-run/);
 	assert.match(pkg.scripts.publint, /publint/);
 	assert.equal(pkg.publishConfig?.access, 'public');

@@ -419,6 +419,24 @@ export default function App() {
 						}
 					/>
 					<Row
+						label="countdown timer, right side (60s)"
+						disabled={busy}
+						onPress={() =>
+							run('startTimer rightSide', () =>
+								ComRaid.startTimer({
+									notification: {
+										id: `countdown-side-${Date.now()}`,
+										title: 'Flash sale',
+										body: 'Everything is 30% off',
+									},
+									durationMs: 60_000,
+									showCountdown: true,
+									countdownStyle: 'rightSide',
+								}),
+							)
+						}
+					/>
+					<Row
 						label="pinned notification (+5s, 10 min)"
 						disabled={busy}
 						onPress={() =>
