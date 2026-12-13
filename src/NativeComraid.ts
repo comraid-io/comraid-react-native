@@ -144,6 +144,7 @@ export interface Spec extends TurboModule {
 		fallbackPolicy: string,
 		dataJson: string,
 		showCountdown: boolean,
+		countdownStyle: string,
 		pinned: boolean,
 		pinnedDurationMs: number,
 	): Promise<NativeScheduleResult>;
