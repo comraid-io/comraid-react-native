@@ -70,6 +70,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 					storageSuiteName: 'group.io.comraid.example.comraid',
 					// Push images and cold-device action buttons.
 					notificationServiceExtension: true,
+					// The Live Activity that draws a timer's countdown on the Lock Screen.
+					countdownWidget: true,
 				},
 			},
 		],
