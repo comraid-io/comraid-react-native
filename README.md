@@ -14,7 +14,7 @@ Canonical docs: [docs.comraid.io/sdks/react-native](https://docs.comraid.io/sdks
 - Android API 24 or newer
 - Android needs Firebase (`google-services.json`); iOS needs an APNs key/cert in your Apple developer account. Expo apps: the config plugin wires Gradle / AppDelegate for the happy path (see below)
 - Expo development or production builds for Expo apps; Expo Go cannot load this native module
-- Native SDKs: Android `io.comraid:comraid`, iOS `ComRaid`. Contact Attributes require Login (`external_user_id`); delivery ACKs follow the native SDK enqueue/flush path.
+- Native SDKs: Android `com.github.comraid-io:comraid-android`, iOS `ComRaid`. Contact Attributes require Login (`external_user_id`); delivery ACKs follow the native SDK enqueue/flush path.
 
 ## Getting started
 
@@ -387,7 +387,8 @@ Android and iOS (pause/resume/list below).
 | `options.durationMs` | `number` | yes | Positive duration in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` |
-| `options.showCountdown` | `boolean` | no | Default `false`. Live countdown while the timer runs (Android only); `durationMs` at most 24 hours |
+| `options.countdownStyle` | `'top' \| 'rightSide'` | no | Default `'top'`. With `showCountdown`: `top` keeps the countdown in the header and ends with the timer's notification; `rightSide` puts it beside the title and body, leaves it at `00:00` until tapped or swiped away, and posts no second notification. Without a Live Activity, iOS falls back to the ordinary end notification |
+| `options.showCountdown` | `boolean` | no | Default `false`. Live countdown while the timer runs: a notification chronometer on Android, a Live Activity on iOS 16.2+ (the app needs the ComRaid widget, see below); `durationMs` at most 24 hours |
 
 **Returns:** `Promise<ScheduleResult>`
 
@@ -481,16 +482,19 @@ One-shot options on a push or a Local notification. They are not Live activities
 
 | | Android | iOS |
 |---|---------|-----|
-| Countdown (`showCountdown`, or `content.push.countdown`) | Live countdown to the end moment. A push is removed at zero; a timer's countdown is replaced by its "time's up" notification, and pause / cancel remove it | Ordinary notification |
+| Countdown (`showCountdown`, or `content.push.countdown`) | Live countdown to the end moment. A push is removed at zero; a timer's countdown is replaced by its "time's up" notification, and pause / cancel remove it | A Live Activity with a ticking countdown (timers on iOS 16.2+, pushes on iOS 17.2+) when the app has the ComRaid widget; otherwise an ordinary notification |
 | Pinned (`pinned`, or `content.push.pinned`) | Ongoing notification, best effort: Android 14+ lets users swipe it away in most cases, and it is not re-posted | Ordinary notification |
+
+On iOS the countdown is drawn by a Widget Extension in your app, which is Swift code JavaScript cannot add: include `ComRaidCountdownLiveActivity()` from the `ComRaidWidgets` product of the [iOS SDK](https://github.com/comraid-io/comraid-ios#countdown-and-pinned-notifications) in it and set `NSSupportsLiveActivities`. Without it the notification stays ordinary.
 
 A Pinned Notification is removed by a tap (body or action button), its time limit (default 8 hours, at most 24 hours) or your app. With a countdown as well, the countdown end replaces the pinned limit. Both platforms accept the options and report `countdownEndsAt` / `pinnedUntil` on received events. A push arriving on Android after its countdown has ended is not shown. For Data-only Notifications the options take effect when you call `presentNotification`.
 
 ```ts
 await ComRaid.startTimer({
-  notification: { id: 'sale', title: 'Sale over', body: 'The offer has ended.' },
+  notification: { id: 'sale', title: 'Flash sale', body: 'Everything is 30% off.' },
   durationMs: 10 * 60 * 1000,
   showCountdown: true,
+  countdownStyle: 'rightSide',
 });
 
 await ComRaid.schedule({
@@ -615,7 +619,7 @@ and link `ComRaid` to it in your `Podfile`, outside the app target. The app targ
 
 ```ruby
 target 'NotificationService' do
-  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.1'
 end
 ```
 
@@ -674,8 +678,8 @@ The native SDKs come from their public release channels, pinned to the releases 
 
 | Platform | Source | Default |
 |----------|--------|---------|
-| Android | [JitPack](https://jitpack.io/#comraid-io/comraid-android) | `com.github.comraid-io:comraid-android:v0.1.0` (`android/build.gradle`; override with the Gradle property `comraidAndroidVersion`) |
-| iOS | Swift Package Manager | `https://github.com/comraid-io/comraid-ios.git`, `upToNextMinorVersion` from `0.1.1` (`ReactNativeComraid.podspec`) |
+| Android | [JitPack](https://jitpack.io/#comraid-io/comraid-android) | `com.github.comraid-io:comraid-android:v0.2.0` (`android/build.gradle`; override with the Gradle property `comraidAndroidVersion`) |
+| iOS | Swift Package Manager | `https://github.com/comraid-io/comraid-ios.git`, exactly `0.2.1` (`ReactNativeComraid.podspec`) |
 
 Both releases include Live activities and Countdown and Pinned notifications.
 
@@ -707,7 +711,7 @@ The `ComRaid` pod is not on CocoaPods trunk. A Notification Service Extension is
 
 ```ruby
 target 'ComRaidNotificationService' do
-  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.1'
 end
 ```
 
@@ -720,7 +724,7 @@ end
 # equivalent: (cd ../comraid-android && ./gradlew :comraid:publishToMavenLocal)
 ```
 
-Then build with `-PcomraidAndroidLocal=true` (or set `comraidAndroidLocal=true` in the app's `gradle.properties`). That makes `android/build.gradle` use `mavenLocal()` and the `io.comraid:comraid` coordinate instead of JitPack. With the Expo plugin, also set the plugin option `android.useMavenLocal: true` so the generated project can read `~/.m2` (it is off by default, so published builds never depend on it). Direct `includeBuild` of `comraid-android` is not supported against Expo's AGP (the SDK ships AGP 9; Expo apps use 8.x), so use mavenLocal.
+Then build with `-PcomraidAndroidLocal=true` (or set `comraidAndroidLocal=true` in the app's `gradle.properties`). That makes `android/build.gradle` use `mavenLocal()` and the plain version (for example `0.2.0`) instead of the JitPack tag. With the Expo plugin, also set the plugin option `android.useMavenLocal: true` so the generated project can read `~/.m2` (it is off by default, so published builds never depend on it). Direct `includeBuild` of `comraid-android` is not supported against Expo's AGP (the SDK ships AGP 9; Expo apps use 8.x), so use mavenLocal.
 
 **iOS — local checkout:** set the environment variable `COMRAID_IOS_PATH` to a `comraid-ios` checkout whenever you run `pod install`. The podspec then uses the `ComRaid` pod from the Podfile instead of Swift Package Manager. In a Podfile:
 
@@ -739,13 +743,13 @@ See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playgrou
 
 ## Releasing
 
-Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.1.0`).
+Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.2.0`).
 
 ```sh
 npm run check
 npm run pack:dry-run   # npm pack --dry-run + publint
-git tag 0.1.0
-git push origin 0.1.0
+git tag 0.2.0
+git push origin 0.2.0
 ```
 
 Actual `npm publish` is owned by the launch tracker (npm org / domain readiness). Draft GitHub Actions: [`.github/workflows/release-publish.yml`](./.github/workflows/release-publish.yml) — enablement blocked on [v1-tracker #35](https://github.com/comraid-io/planning/blob/main/.scratch/v1-tracker/issues/35-ci-github-actions-sdk-repos.md).

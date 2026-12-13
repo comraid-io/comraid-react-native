@@ -69,9 +69,19 @@ test('startTimer forwards showCountdown and pinned options', async () => {
 		notification: { ...notification, pinned: true, pinnedDurationMs: 5000 },
 		durationMs: 1000,
 		showCountdown: true,
+		countdownStyle: 'rightSide',
 	});
-	assert.deepEqual(calls[0].slice(-3), [false, false, 0]);
-	assert.deepEqual(calls[1].slice(-3), [true, true, 5000]);
+	assert.deepEqual(calls[0].slice(-4), [false, 'top', false, 0]);
+	assert.deepEqual(calls[1].slice(-4), [true, 'rightSide', true, 5000]);
+});
+
+test('an unknown countdownStyle is rejected before the native call', async () => {
+	const { ComRaid, calls } = await api();
+	await assert.rejects(
+		ComRaid.startTimer({ notification, durationMs: 1000, showCountdown: true, countdownStyle: 'sideways' }),
+		TypeError,
+	);
+	assert.equal(calls.length, 0);
 });
 
 test('a non-positive pinnedDurationMs is rejected rather than read as the default', async () => {
@@ -118,6 +128,7 @@ test('the native modules forward to the SDKs', () => {
 	for (const fact of [
 		'ComRaid.removeNotification(id)',
 		'showCountdown = showCountdown',
+		'CountdownStyle.RIGHT_SIDE',
 		'pinned = pinned',
 		'putDouble("countdownEndsAt"',
 		'putDouble("pinnedUntil"',
@@ -129,6 +140,7 @@ test('the native modules forward to the SDKs', () => {
 	for (const fact of [
 		'removeNotificationWithId:id',
 		'showCountdown:showCountdown',
+		'countdownStyle:countdownStyle',
 		'pinned:pinned',
 		'pinnedDurationMillis:pinnedDurationMs',
 	]) {
@@ -142,6 +154,7 @@ test('the README documents the options and removeNotification', () => {
 		'### Countdown and pinned notifications',
 		'#### `removeNotification(',
 		'`options.showCountdown`',
+		'`options.countdownStyle`',
 		'pinnedDurationMs',
 		'`countdownEndsAt`',
 		'`pinnedUntil`',

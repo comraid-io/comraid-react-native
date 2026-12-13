@@ -11,20 +11,21 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.comraid.android.ComRaid
 import com.comraid.android.ComRaidConfiguration
-import com.comraid.android.ComRaidNotification
-import com.comraid.android.ComRaidScheduleRequest
-import com.comraid.android.DeviceProperties
-import com.comraid.android.FallbackPolicy
-import com.comraid.android.InAppButton
-import com.comraid.android.InAppMessage
-import com.comraid.android.InAppMessageHandle
-import com.comraid.android.InAppMessageListener
-import com.comraid.android.InAppMessagePresenter
 import com.comraid.android.RemoteMessageAction
 import com.comraid.android.RemoteMessageEvent
-import com.comraid.android.RemoteMessageListener
-import com.comraid.android.SchedulePrecision
-import com.comraid.android.TokenRefreshListener
+import com.comraid.android.listeners.InAppMessageHandle
+import com.comraid.android.listeners.InAppMessageListener
+import com.comraid.android.listeners.InAppMessagePresenter
+import com.comraid.android.listeners.RemoteMessageListener
+import com.comraid.android.listeners.TokenRefreshListener
+import com.comraid.android.models.ComRaidNotification
+import com.comraid.android.models.ComRaidScheduleRequest
+import com.comraid.android.models.CountdownStyle
+import com.comraid.android.models.DeviceProperties
+import com.comraid.android.models.FallbackPolicy
+import com.comraid.android.models.InAppButton
+import com.comraid.android.models.InAppMessage
+import com.comraid.android.models.SchedulePrecision
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -33,9 +34,9 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.modules.core.PermissionAwareActivity
 import com.facebook.react.modules.core.PermissionListener
+import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.ConcurrentHashMap
 
 class ComraidModule(private val reactContext: ReactApplicationContext) :
   NativeComraidSpec(reactContext), PermissionListener, ActivityEventListener {
@@ -466,6 +467,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     fallbackPolicy: String,
     dataJson: String,
     showCountdown: Boolean,
+    countdownStyle: String,
     pinned: Boolean,
     pinnedDurationMs: Double,
     promise: Promise,
@@ -477,6 +479,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
         precision = precision(precision),
         fallbackPolicy = fallback(fallbackPolicy),
         showCountdown = showCountdown,
+        countdownStyle = if (countdownStyle == "rightSide") CountdownStyle.RIGHT_SIDE else CountdownStyle.TOP,
       )
     )
   }
@@ -729,7 +732,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     else -> error("Unsupported fallback policy '$value'")
   }
 
-  private fun scheduleResult(value: com.comraid.android.ComRaidScheduleResult) = Arguments.createMap().apply {
+  private fun scheduleResult(value: com.comraid.android.models.ComRaidScheduleResult) = Arguments.createMap().apply {
     putString("id", value.id)
     putString("requestedPrecision", value.requestedPrecision.name.lowercase())
     putString("appliedPrecision", value.appliedPrecision.name.lowercase())
@@ -737,7 +740,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     putString("fallbackReason", value.fallbackReason ?: "")
   }
 
-  private fun timerResult(value: com.comraid.android.ComRaidTimer) = Arguments.createMap().apply {
+  private fun timerResult(value: com.comraid.android.models.ComRaidTimer) = Arguments.createMap().apply {
     putString("id", value.id)
     putString("title", value.notification.title)
     putString("body", value.notification.body)

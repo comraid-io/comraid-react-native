@@ -139,7 +139,7 @@ const COMRAID_POD_PATH_TAG = 'comraid-pod-path';
  * binary and cannot use that package reference, so it takes the same release as a pod from
  * the public GitHub repository (the pod is not on CocoaPods trunk).
  */
-const COMRAID_IOS_VERSION = '0.1.1';
+const COMRAID_IOS_VERSION = '0.2.1';
 const COMRAID_IOS_GIT_URL = 'https://github.com/comraid-io/comraid-ios.git';
 
 /**

@@ -360,6 +360,7 @@ pinnedDurationMs:(double)pinnedDurationMs
     fallbackPolicy:(NSString *)fallbackPolicy
           dataJson:(NSString *)dataJson
      showCountdown:(BOOL)showCountdown
+    countdownStyle:(NSString *)countdownStyle
             pinned:(BOOL)pinned
   pinnedDurationMs:(double)pinnedDurationMs
            resolve:(RCTPromiseResolveBlock)resolve
@@ -379,6 +380,7 @@ pinnedDurationMs:(double)pinnedDurationMs
                             fallbackPolicy:fallbackPolicy
                                   userInfo:userInfo
                              showCountdown:showCountdown
+                            countdownStyle:countdownStyle
                                     pinned:pinned
                       pinnedDurationMillis:pinnedDurationMs
                                 completion:^(NSDictionary *value, NSError *error) {
