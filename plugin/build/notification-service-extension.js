@@ -352,8 +352,10 @@ module.exports = {
   applyComraidPodPathOverride,
   COMRAID_IOS_VERSION,
   ensureAppGroupEntitlement,
+  hostBuildSetting,
   notificationServiceEntitlements,
   notificationServicePlist,
   notificationServiceSwiftSource,
+  unquote,
   writeNotificationServiceFiles,
 };
