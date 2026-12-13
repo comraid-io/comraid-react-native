@@ -95,7 +95,7 @@ test('package scripts cover npm pack and publint dry runs', () => {
 	assert.ok(pkg.devDependencies?.publint);
 });
 
-test('README and example document local native SDK overrides', () => {
+test('the README documents local native SDK overrides and the example uses the published SDKs', () => {
 	const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
 	assert.match(readme, /## Native SDK versions/);
 	assert.match(readme, /comraidPath/);
@@ -104,7 +104,10 @@ test('README and example document local native SDK overrides', () => {
 	assert.match(readme, /## Releasing/);
 
 	const example = fs.readFileSync(path.join(root, 'example/README.md'), 'utf8');
-	assert.match(example, /comraidPath|mavenLocal|publish-android-local/);
+	// The example uses the published SDKs only (JitPack and Swift Package Manager).
+	assert.doesNotMatch(example, /COMRAID_IOS_PATH|COMRAID_ANDROID_LOCAL|mavenLocal|publish-android-local/);
+	assert.match(example, /JitPack/);
+	assert.match(example, /Swift Package Manager/);
 	assert.doesNotMatch(example, /0\.1\.0-SNAPSHOT/);
 });
 

@@ -32,7 +32,7 @@ Defaults (shipped with `@comraid/react-native`): Android `com.github.comraid-io:
 
 1. Android: nothing to do. The Expo plugin adds JitPack to the generated project, and the released SDK is downloaded on the first build.
 
-2. iOS: leave `COMRAID_IOS_PATH` unset. The podspec adds the ComRaid Swift package (Xcode 16 or later), and the Notification Service Extension takes the pod from the public GitHub repository.
+2. iOS: nothing to do. The podspec adds the ComRaid Swift package (Xcode 16 or later), and the Notification Service Extension takes the pod from the public GitHub repository.
 
 3. Prebuild and run:
 
@@ -42,32 +42,6 @@ Defaults (shipped with `@comraid/react-native`): Android `com.github.comraid-io:
    # or
    npx expo run:ios
    ```
-
-### Local source override (clean checkout before native publish)
-
-**Android:** publish the sibling checkout to mavenLocal (AGP mismatch blocks `includeBuild` into Expo apps), then set `COMRAID_ANDROID_LOCAL=1`, re-run prebuild, and build with `-PcomraidAndroidLocal=true`:
-
-```bash
-../scripts/publish-android-local.sh ../../comraid-Android
-```
-
-**iOS:** set `COMRAID_IOS_PATH` (relative to generated `ios/`). Example for a sibling checkout:
-
-```bash
-# example/.env
-COMRAID_IOS_PATH=../../../comraid-Ios
-```
-
-`app.config.ts` forwards that to plugin option `ios.comraidPath` (Podfile + NSE `:path`).
-
-Then:
-
-```bash
-npx expo prebuild
-npx expo run:android
-# or
-npx expo run:ios
-```
 
 Metro with the already-built app:
 
