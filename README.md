@@ -755,13 +755,13 @@ See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playgrou
 
 ## Releasing
 
-Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.2.2`).
+Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.2.3`).
 
 ```sh
 npm run check
 npm run pack:dry-run   # npm pack --dry-run + publint
-git tag 0.2.2
-git push origin 0.2.2
+git tag 0.2.3
+git push origin 0.2.3
 ```
 
 Actual `npm publish` is owned by the launch tracker (npm org / domain readiness). Draft GitHub Actions: [`.github/workflows/release-publish.yml`](./.github/workflows/release-publish.yml) — enablement blocked on [v1-tracker #35](https://github.com/comraid-io/planning/blob/main/.scratch/v1-tracker/issues/35-ci-github-actions-sdk-repos.md).

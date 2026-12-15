@@ -1,6 +1,6 @@
 {
   "name": "@comraid/react-native",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "ComRaid native notifications and timers for React Native and Expo",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
