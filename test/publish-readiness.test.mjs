@@ -10,13 +10,13 @@ test('Android native SDK defaults to the released JitPack build; mavenLocal is o
 	const gradle = fs.readFileSync(path.join(root, 'android/build.gradle'), 'utf8');
 	assert.match(
 		gradle,
-		/com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: 'v0\.2\.2'\}/,
+		/com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: 'v0\.2\.3'\}/,
 	);
 	assert.match(gradle, /https:\/\/jitpack\.io/);
 	assert.match(gradle, /includeGroup 'com\.github\.comraid-io'/);
 	// Local development keeps working, behind -PcomraidAndroidLocal=true.
 	assert.match(gradle, /comraidAndroidLocal/);
-	assert.match(gradle, /com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: '0\.2\.2'\}/);
+	assert.match(gradle, /com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: '0\.2\.3'\}/);
 	assert.doesNotMatch(gradle, /0\.1\.0-SNAPSHOT/);
 });
 
