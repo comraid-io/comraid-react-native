@@ -1,8 +1,43 @@
-#import "RNComraid.h"
-
-@import ComRaid;
+// ObjC++ file: it must not need Clang modules. `@import ComRaid;` plus `-fcxx-modules` made Clang
+// build the React / RCTTypeSafety / jsi modules from this target, which fails under
+// `useFrameworks: static`. The ComRaid SDK is reached through RNComraidBridging instead (see
+// RNComraidBridging.h); the Swift side hands us the shared bridge.
+#if __has_include(<ReactNativeComraid/ReactNativeComraid-Swift.h>)
+#import <ReactNativeComraid/ReactNativeComraid-Swift.h>
+#else
+#import "ReactNativeComraid-Swift.h"
+#endif
+#import "RNComraidBridging.h"
+#import <objc/runtime.h>
+#import <ComraidSpec/ComraidSpec.h>
 #import <React/RCTBridgeModule.h>
 #import <React/RCTUtils.h>
+
+@interface RNComraid : NSObject <NativeComraidSpec>
+@end
+
+// Every selector in RNComraidBridging must exist on the SDK's ComraidBridge. Swift can't check that
+// at compile time (see RNComraidComRaidCaller.bridge), so verify it once, generically, at first use.
+static id<RNComraidBridging> RNComraidBridge(void)
+{
+  static id<RNComraidBridging> bridge;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    bridge = (id<RNComraidBridging>)[RNComraidComRaidCaller bridge];
+    unsigned int count = 0;
+    struct objc_method_description *methods =
+        protocol_copyMethodDescriptionList(@protocol(RNComraidBridging), YES, YES, &count);
+    for (unsigned int i = 0; i < count; i++) {
+      if (![(NSObject *)bridge respondsToSelector:methods[i].name]) {
+        NSLog(@"[ComRaid] SDK ComraidBridge is missing %@; update RNComraidBridging.h or the ComRaid iOS SDK version",
+              NSStringFromSelector(methods[i].name));
+        NSCAssert(NO, @"ComraidBridge does not implement %@", NSStringFromSelector(methods[i].name));
+      }
+    }
+    free(methods);
+  });
+  return bridge;
+}
 
 static NSDictionary *RNComraidData(NSString *json, NSError **error)
 {
@@ -49,7 +84,7 @@ static void RNComraidEnsureEventEmitter(void)
 {
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
-    [[ComraidBridge shared] setEventEmitter:^(NSString *eventName, NSDictionary *payload) {
+    [RNComraidBridge() setEventEmitter:^(NSString *eventName, NSDictionary *payload) {
       RNComraidEmitDeviceEvent(eventName, payload);
     }];
   });
@@ -91,7 +126,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
   }
   NSString *suite = storageSuiteName.length > 0 ? storageSuiteName : nil;
   NSString *base = apiBaseURL.length > 0 ? apiBaseURL : nil;
-  [[ComraidBridge shared] configureWithAppId:appId
+  [RNComraidBridge() configureWithAppId:appId
                                   apiBaseURL:base
                              apnsEnvironment:apnsEnvironment
                             storageSuiteName:suite
@@ -108,7 +143,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
 - (void)getCapabilities:(RCTPromiseResolveBlock)resolve
                  reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] capabilitiesWithCompletion:^(NSDictionary *value, NSError *error) {
+  [RNComraidBridge() capabilitiesWithCompletion:^(NSDictionary *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -120,7 +155,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
 - (void)requestNotificationPermission:(RCTPromiseResolveBlock)resolve
                                 reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] requestNotificationPermissionWithCompletion:^(BOOL granted, NSError *error) {
+  [RNComraidBridge() requestNotificationPermissionWithCompletion:^(BOOL granted, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -132,7 +167,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
 - (void)registerSubscription:(RCTPromiseResolveBlock)resolve
                       reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] registerWithCompletion:^(NSError *error) {
+  [RNComraidBridge() registerWithCompletion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -147,7 +182,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
        reject:(RCTPromiseRejectBlock)reject
 {
   NSString *token = jwt.length > 0 ? jwt : nil;
-  [[ComraidBridge shared] loginWithExternalUserId:externalUserId
+  [RNComraidBridge() loginWithExternalUserId:externalUserId
                                               jwt:token
                                        completion:^(NSError *error) {
     if (error) {
@@ -161,7 +196,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
 - (void)logout:(RCTPromiseResolveBlock)resolve
         reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] logoutWithCompletion:^(NSError *error) {
+  [RNComraidBridge() logoutWithCompletion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -173,7 +208,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
 - (void)optIn:(RCTPromiseResolveBlock)resolve
        reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] optInCompletion:^(NSError *error) {
+  [RNComraidBridge() optInCompletion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -185,7 +220,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
 - (void)optOut:(RCTPromiseResolveBlock)resolve
         reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] optOutWithCompletion:^(NSError *error) {
+  [RNComraidBridge() optOutWithCompletion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -211,7 +246,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
   NSString *version = appVersion.length > 0 ? appVersion : nil;
   NSString *deviceModel = model.length > 0 ? model : nil;
   NSString *os = osVersion.length > 0 ? osVersion : nil;
-  [[ComraidBridge shared] setDevicePropertiesWithAppVersion:version
+  [RNComraidBridge() setDevicePropertiesWithAppVersion:version
                                                       model:deviceModel
                                                   osVersion:os
                                                      extras:extras
@@ -234,7 +269,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
     RNComraidReject(parseError, reject);
     return;
   }
-  [[ComraidBridge shared] setAttributes:attributes
+  [RNComraidBridge() setAttributes:attributes
                              completion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
@@ -249,7 +284,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
                     resolve:(RCTPromiseResolveBlock)resolve
                      reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] acknowledgeDeliveredWithDeliveryId:deliveryId
+  [RNComraidBridge() acknowledgeDeliveredWithDeliveryId:deliveryId
                                            attributionToken:attributionToken
                                                  completion:^(BOOL ok, NSError *error) {
     if (error) {
@@ -267,7 +302,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
                   reject:(RCTPromiseRejectBlock)reject
 {
   NSString *action = actionId.length > 0 ? actionId : nil;
-  [[ComraidBridge shared] acknowledgeOpenedWithDeliveryId:deliveryId
+  [RNComraidBridge() acknowledgeOpenedWithDeliveryId:deliveryId
                                         attributionToken:attributionToken
                                                 actionId:action
                                               completion:^(BOOL ok, NSError *error) {
@@ -282,7 +317,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
 - (void)flushAcks:(RCTPromiseResolveBlock)resolve
            reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] flushAcksWithCompletion:^(NSError *error) {
+  [RNComraidBridge() flushAcksWithCompletion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -295,7 +330,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
             resolve:(RCTPromiseResolveBlock)resolve
              reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] endActivityWithId:id completion:^(BOOL ok, NSError *error) {
+  [RNComraidBridge() endActivityWithId:id completion:^(BOOL ok, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -307,7 +342,7 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
 - (void)listActivities:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] listActivitiesWithCompletion:^(NSArray *value, NSError *error) {
+  [RNComraidBridge() listActivitiesWithCompletion:^(NSArray *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -334,7 +369,7 @@ pinnedDurationMs:(double)pinnedDurationMs
     RNComraidReject(parseError, reject);
     return;
   }
-  [[ComraidBridge shared] scheduleWithId:id
+  [RNComraidBridge() scheduleWithId:id
                                    title:title
                                     body:body
                          triggerAtMillis:triggerAtMillis
@@ -372,7 +407,7 @@ pinnedDurationMs:(double)pinnedDurationMs
     RNComraidReject(parseError, reject);
     return;
   }
-  [[ComraidBridge shared] startTimerWithId:id
+  [RNComraidBridge() startTimerWithId:id
                                      title:title
                                       body:body
                             durationMillis:durationMillis
@@ -396,7 +431,7 @@ pinnedDurationMs:(double)pinnedDurationMs
            resolve:(RCTPromiseResolveBlock)resolve
             reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] pauseTimerWithId:id completion:^(NSDictionary *value, NSError *error) {
+  [RNComraidBridge() pauseTimerWithId:id completion:^(NSDictionary *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -409,7 +444,7 @@ pinnedDurationMs:(double)pinnedDurationMs
             resolve:(RCTPromiseResolveBlock)resolve
              reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] resumeTimerWithId:id completion:^(NSDictionary *value, NSError *error) {
+  [RNComraidBridge() resumeTimerWithId:id completion:^(NSDictionary *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -422,7 +457,7 @@ pinnedDurationMs:(double)pinnedDurationMs
             resolve:(RCTPromiseResolveBlock)resolve
              reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] cancelTimerWithId:id completion:^(NSError *error) {
+  [RNComraidBridge() cancelTimerWithId:id completion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -434,7 +469,7 @@ pinnedDurationMs:(double)pinnedDurationMs
 - (void)timers:(RCTPromiseResolveBlock)resolve
         reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] timersWithCompletion:^(NSArray *value, NSError *error) {
+  [RNComraidBridge() timersWithCompletion:^(NSArray *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -447,7 +482,7 @@ pinnedDurationMs:(double)pinnedDurationMs
        resolve:(RCTPromiseResolveBlock)resolve
         reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] cancelWithId:id completion:^(NSError *error) {
+  [RNComraidBridge() cancelWithId:id completion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -460,13 +495,13 @@ pinnedDurationMs:(double)pinnedDurationMs
                    resolve:(RCTPromiseResolveBlock)resolve
                     reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] removeNotificationWithId:id completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() removeNotificationWithId:id completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)pendingSchedules:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] pendingSchedulesWithCompletion:^(NSArray *value, NSError *error) {
+  [RNComraidBridge() pendingSchedulesWithCompletion:^(NSArray *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -479,7 +514,7 @@ pinnedDurationMs:(double)pinnedDurationMs
           reject:(RCTPromiseRejectBlock)reject
 {
   RNComraidEnsureEventEmitter();
-  [[ComraidBridge shared] getTokenWithCompletion:^(NSString *token, NSError *error) {
+  [RNComraidBridge() getTokenWithCompletion:^(NSString *token, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -492,7 +527,7 @@ pinnedDurationMs:(double)pinnedDurationMs
                         reject:(RCTPromiseRejectBlock)reject
 {
   RNComraidEnsureEventEmitter();
-  [[ComraidBridge shared] getInitialNotificationWithCompletion:^(NSDictionary *value, NSError *error) {
+  [RNComraidBridge() getInitialNotificationWithCompletion:^(NSDictionary *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -506,7 +541,7 @@ pinnedDurationMs:(double)pinnedDurationMs
                      reject:(RCTPromiseRejectBlock)reject
 {
   RNComraidEnsureEventEmitter();
-  [[ComraidBridge shared] presentNotificationWithMessageJson:messageJson
+  [RNComraidBridge() presentNotificationWithMessageJson:messageJson
                                                   completion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
@@ -520,7 +555,7 @@ pinnedDurationMs:(double)pinnedDurationMs
                                resolve:(RCTPromiseResolveBlock)resolve
                                 reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] setBackgroundHandlerRegistered:registered
+  [RNComraidBridge() setBackgroundHandlerRegistered:registered
                                               completion:^(NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
@@ -537,33 +572,33 @@ pinnedDurationMs:(double)pinnedDurationMs
            resolve:(RCTPromiseResolveBlock)resolve
             reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] addTriggerWithKey:key value:value completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() addTriggerWithKey:key value:value completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)addTriggers:(NSString *)triggersJson
             resolve:(RCTPromiseResolveBlock)resolve
              reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] addTriggersWithJson:triggersJson completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() addTriggersWithJson:triggersJson completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)removeTrigger:(NSString *)key
               resolve:(RCTPromiseResolveBlock)resolve
                reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] removeTriggerWithKey:key completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() removeTriggerWithKey:key completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)clearTriggers:(RCTPromiseResolveBlock)resolve
                reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] clearTriggersWithCompletion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() clearTriggersWithCompletion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)getTriggers:(RCTPromiseResolveBlock)resolve
              reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] getTriggersWithCompletion:^(NSDictionary *triggers, NSError *error) {
+  [RNComraidBridge() getTriggersWithCompletion:^(NSDictionary *triggers, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -576,13 +611,13 @@ pinnedDurationMs:(double)pinnedDurationMs
                        resolve:(RCTPromiseResolveBlock)resolve
                         reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] setInAppMessagesPaused:paused completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() setInAppMessagesPaused:paused completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)isInAppMessagesPaused:(RCTPromiseResolveBlock)resolve
                        reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] isInAppMessagesPausedWithCompletion:^(BOOL paused, NSError *error) {
+  [RNComraidBridge() isInAppMessagesPausedWithCompletion:^(BOOL paused, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
     } else {
@@ -594,13 +629,13 @@ pinnedDurationMs:(double)pinnedDurationMs
 - (void)optOutInApp:(RCTPromiseResolveBlock)resolve
              reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] optOutInAppWithCompletion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() optOutInAppWithCompletion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)optInInApp:(RCTPromiseResolveBlock)resolve
             reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] optInInAppWithCompletion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() optInInAppWithCompletion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)setInAppMessagePresenterEnabled:(BOOL)enabled
@@ -608,14 +643,14 @@ pinnedDurationMs:(double)pinnedDurationMs
                                  reject:(RCTPromiseRejectBlock)reject
 {
   RNComraidEnsureEventEmitter();
-  [[ComraidBridge shared] setInAppMessagePresenterEnabled:enabled completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() setInAppMessagePresenterEnabled:enabled completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)inAppImpression:(NSString *)messageId
                 resolve:(RCTPromiseResolveBlock)resolve
                  reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] inAppImpressionWithMessageId:messageId completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() inAppImpressionWithMessageId:messageId completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)inAppClicked:(NSString *)messageId
@@ -623,20 +658,20 @@ pinnedDurationMs:(double)pinnedDurationMs
              resolve:(RCTPromiseResolveBlock)resolve
               reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] inAppClickedWithMessageId:messageId buttonId:buttonId completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() inAppClickedWithMessageId:messageId buttonId:buttonId completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)inAppDismissed:(NSString *)messageId
                resolve:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject
 {
-  [[ComraidBridge shared] inAppDismissedWithMessageId:messageId completion:RNComraidVoidCompletion(resolve, reject)];
+  [RNComraidBridge() inAppDismissedWithMessageId:messageId completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)invalidate
 {
   // A JS presenter that outlives its React instance would receive every message and draw none.
-  [[ComraidBridge shared] setInAppMessagePresenterEnabled:NO completion:^(NSError *error) {}];
+  [RNComraidBridge() setInAppMessagePresenterEnabled:NO completion:^(NSError *error) {}];
 }
 
 - (void)addListener:(NSString *)eventName

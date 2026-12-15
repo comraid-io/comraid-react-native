@@ -112,8 +112,8 @@ test('Android bridge maps presentation fields both ways', () => {
 
 test('iOS bridge relies on ComraidBridge for present and initial notification', () => {
 	const moduleMm = fs.readFileSync(path.join(root, 'ios/RNComraid.mm'), 'utf8');
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] presentNotificationWithMessageJson:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] getInitialNotificationWithCompletion:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) presentNotificationWithMessageJson:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) getInitialNotificationWithCompletion:/);
 	// Presentation keys are owned by ComraidBridge (ticket 03); ObjC does not re-map them.
 	assert.doesNotMatch(moduleMm, /"subtitle"/);
 	assert.doesNotMatch(moduleMm, /"priority"/);
@@ -133,19 +133,19 @@ test('iOS APNs token refresh bridge forwards to ComRaid.setAPNsDeviceToken', () 
 
 test('iOS bridge forwards attribute, properties, and ACK APIs to ComraidBridge', () => {
 	const moduleMm = fs.readFileSync(path.join(root, 'ios/RNComraid.mm'), 'utf8');
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] setDevicePropertiesWithAppVersion:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] setAttributes:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] acknowledgeDeliveredWithDeliveryId:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] acknowledgeOpenedWithDeliveryId:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] flushAcksWithCompletion:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] getTokenWithCompletion:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] getInitialNotificationWithCompletion:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] presentNotificationWithMessageJson:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] setBackgroundHandlerRegistered:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] pauseTimerWithId:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] resumeTimerWithId:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] cancelTimerWithId:/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] timersWithCompletion:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) setDevicePropertiesWithAppVersion:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) setAttributes:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) acknowledgeDeliveredWithDeliveryId:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) acknowledgeOpenedWithDeliveryId:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) flushAcksWithCompletion:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) getTokenWithCompletion:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) getInitialNotificationWithCompletion:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) presentNotificationWithMessageJson:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) setBackgroundHandlerRegistered:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) pauseTimerWithId:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) resumeTimerWithId:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) cancelTimerWithId:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) timersWithCompletion:/);
 	assert.match(moduleMm, /displayForegroundNotifications:/);
 	assert.match(moduleMm, /setEventEmitter:/);
 	assert.doesNotMatch(
@@ -184,7 +184,7 @@ test('setAttributes allows empty maps through JS and native bridges', () => {
 
 	const moduleMm = fs.readFileSync(path.join(root, 'ios/RNComraid.mm'), 'utf8');
 	assert.doesNotMatch(moduleMm, /attributes must not be empty/);
-	assert.match(moduleMm, /\[\[ComraidBridge shared\] setAttributes:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) setAttributes:/);
 });
 
 // CI checks out only this repo; keep local assertions elsewhere running and skip

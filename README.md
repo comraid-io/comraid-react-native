@@ -665,6 +665,8 @@ Optional iOS local override while developing: `ios.comraidPath` (path to the `co
 
 ComRaid pushes are FCM data messages and the SDK always draws the notification itself, so the icon and `defaultNotificationColor` apply in the foreground, background and killed states. You do **not** need `com.google.firebase.messaging.default_notification_icon` / `_color` for ComRaid; set them only for non-ComRaid FCM notification messages your app also receives.
 
+**Static frameworks (`useFrameworks: "static"`).** Supported, for example when you use `@react-native-firebase`. The iOS native code does not need Clang modules, so no Podfile patches are required. `scripts/ios-build-matrix.sh` builds the pod for a device in the default, static, and build-from-source configurations (Debug and Release). With static frameworks, remove the notification-service extension and countdown widget targets, since CocoaPods cannot mix framework and non-framework embedded targets (the script does this on its temporary copy).
+
 You may also pass `android.googleServicesFile` as a plugin option (same path). The plugin:
 
 - Applies the `com.google.gms.google-services` Gradle plugin and copies `google-services.json` when `android.googleServicesFile` is set (Expo config or plugin option)

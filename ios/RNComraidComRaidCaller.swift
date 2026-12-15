@@ -6,6 +6,11 @@ import UserNotifications
 /// ObjC-callable wrappers around async ComRaid APIs used by RNComraidPushDelegate.
 @objc(RNComraidComRaidCaller)
 public final class RNComraidComRaidCaller: NSObject {
+  /// The SDK's ObjC bridge (`ComraidBridge`). RNComraid.mm uses it as `id<RNComraidBridging>`;
+  /// it is untyped here because Swift cannot declare conformance (it imports the protocol's
+  /// `NSError *` block parameters as `Error?`). RNComraid.mm checks the selectors at runtime.
+  @objc public static var bridge: NSObject { ComRaidObjCBridge.shared }
+
   @objc public static func setAPNsDeviceToken(_ deviceToken: Data) {
     guard !deviceToken.isEmpty else { return }
     Task {
