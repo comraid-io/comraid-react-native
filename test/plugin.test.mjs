@@ -166,7 +166,7 @@ test('Notification Service Extension Podfile target links ComRaid once', async (
 	assert.match(
 		next,
 		new RegExp(
-			`target '${NSE_TARGET_NAME}' do\\n  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.2'\\nend`,
+			`target '${NSE_TARGET_NAME}' do\\n  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.3'\\nend`,
 		),
 	);
 	assert.ok(next.startsWith(podfile.trimEnd()));
