@@ -657,11 +657,20 @@ Zero-hand-edit happy path: add the plugin, point at `google-services.json`, set 
 
 Optional iOS local override while developing: `ios.comraidPath` (path to the `comraid-ios` checkout, relative to generated `ios/`). Android local tips use [`scripts/publish-android-local.sh`](./scripts/publish-android-local.sh) → mavenLocal, with `-PcomraidAndroidLocal=true`. See [Native SDK versions](#native-sdk-versions).
 
+**Notification icon generation.** Set `android.smallIcon` to a PNG path relative to the project root and `expo prebuild` writes `drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/<name>.png` (24/36/48/72/96 px, `resizeMode: cover`, transparent background) under `android/app/src/main/res/`, then points `com.comraid.SMALL_ICON_RESOURCE` at `<name>`. `<name>` is `android.smallIconResourceName`, or `notification_icon` when omitted. Existing generated files are overwritten; a missing source file fails prebuild. Without `smallIcon`, behaviour is unchanged (`smallIconResourceName`, default `ic_launcher`, is only written to the manifest). Use a white-on-transparent glyph; Android masks the icon to a single colour.
+
+```json
+{ "android": { "smallIcon": "./shared/notification-icon.png", "defaultNotificationColor": "#2e7d32" } }
+```
+
+ComRaid pushes are FCM data messages and the SDK always draws the notification itself, so the icon and `defaultNotificationColor` apply in the foreground, background and killed states. You do **not** need `com.google.firebase.messaging.default_notification_icon` / `_color` for ComRaid; set them only for non-ComRaid FCM notification messages your app also receives.
+
 You may also pass `android.googleServicesFile` as a plugin option (same path). The plugin:
 
 - Applies the `com.google.gms.google-services` Gradle plugin and copies `google-services.json` when `android.googleServicesFile` is set (Expo config or plugin option)
 - Adds the host `firebase-messaging` dependency (required because the Android SDK depends on FCM as `compileOnly`)
 - Writes Android meta-data for default channel id/name, small icon, and optional notification color (`com.comraid.*`); the color becomes the default `android.accentColor`
+- Generates the Android small icon when `android.smallIcon` is set (see below)
 - Declares `POST_NOTIFICATIONS`
 - Registers `com.comraid.android.internal.ComraidMessagingService` for FCM (disable with `android.includeMessagingService: false` if the host subclasses it)
 - Adds iOS `UIBackgroundModes` `remote-notification`

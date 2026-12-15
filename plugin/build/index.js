@@ -26,6 +26,7 @@ const {
   ensureNotificationColorMeta,
   modifyAppDelegate,
 } = require('./android-ios-helpers');
+const { resolveSmallIconName, writeSmallIconDrawables } = require('./android-small-icon');
 const {
   addCountdownWidgetPodTarget,
   addCountdownWidgetTarget,
@@ -101,6 +102,21 @@ function withComRaid(config, options = {}) {
     ]);
   }
 
+  if (android.smallIcon) {
+    config = withDangerousMod(config, [
+      'android',
+      async current => {
+        await writeSmallIconDrawables({
+          projectRoot: current.modRequest.projectRoot,
+          platformProjectRoot: current.modRequest.platformProjectRoot,
+          smallIcon: android.smallIcon,
+          name: resolveSmallIconName(android),
+        });
+        return current;
+      },
+    ]);
+  }
+
   config = withAndroidManifest(config, current => {
     const application = AndroidConfig.Manifest.getMainApplicationOrThrow(current.modResults);
     AndroidConfig.Manifest.addMetaDataItemToMainApplication(
@@ -116,7 +132,9 @@ function withComRaid(config, options = {}) {
     AndroidConfig.Manifest.addMetaDataItemToMainApplication(
       application,
       'com.comraid.SMALL_ICON_RESOURCE',
-      android.smallIconResourceName ?? 'ic_launcher',
+      android.smallIcon
+        ? resolveSmallIconName(android)
+        : (android.smallIconResourceName ?? 'ic_launcher'),
     );
     if (android.defaultNotificationColor || android.notificationColor) {
       ensureNotificationColorMeta(
