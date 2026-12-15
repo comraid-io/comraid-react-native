@@ -49,8 +49,8 @@ test('Android marks permission requested when showing the system prompt', () => 
 	assert.match(source, /hasRequestedPermission\(/);
 	assert.match(source, /KEY_PERMISSION_REQUESTED/);
 	const permissionFn = source.match(
-		/override fun requestNotificationPermission\(promise: Promise\) \{[\s\S]*?\n  \}/,
+		/private fun promptWhenActivityIsReady\(\) \{[\s\S]*?\n  \}/,
 	);
-	assert.ok(permissionFn, 'requestNotificationPermission body not found');
+	assert.ok(permissionFn, 'promptWhenActivityIsReady body not found');
 	assert.match(permissionFn[0], /markPermissionRequested\(/);
 });
