@@ -128,6 +128,8 @@ Reads platform notification / exact-alarm capability from the native SDK.
 
 Requests OS notification permission only — it does not register a Subscription. Call `register()` after a grant (SubscribeBanner / the subscribe flow already do this once). On iOS, ensure the APNs token is forwarded natively first (Expo config plugin does this after prebuild).
 
+Safe to call at app start. On Android, if no screen is showing yet (a cold start), the call waits for one and then shows the prompt, instead of failing. If none appears within 10 seconds it rejects with `NO_ACTIVITY`. Calling it again while the prompt is open does not fail: every caller gets the same answer. You do not need your own retry loop.
+
 **Returns:** `Promise<boolean>` — whether permission was granted
 
 #### `register(): Promise<void>`
