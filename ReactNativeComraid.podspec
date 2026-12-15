@@ -30,7 +30,7 @@ Pod::Spec.new do |spec|
   if ENV["COMRAID_IOS_PATH"].to_s.strip.empty?
     spm_dependency(spec,
       url: "https://github.com/comraid-io/comraid-ios.git",
-      requirement: { kind: "exactVersion", version: "0.2.1" },
+      requirement: { kind: "exactVersion", version: "0.2.2" },
       products: ["ComRaid"]
     )
   else
