@@ -87,8 +87,8 @@ test('iOS forwards to the SDK Objective-C bridge instead of re-implementing it',
 		'inAppDismissedWithMessageId:',
 	]) {
 		assert.ok(
-			objc.includes(`[[ComraidBridge shared] ${selector}`),
-			`RNComraid.mm must call [[ComraidBridge shared] ${selector}`,
+			objc.includes(`[RNComraidBridge() ${selector}`),
+			`RNComraid.mm must call [RNComraidBridge() ${selector}`,
 		);
 	}
 });

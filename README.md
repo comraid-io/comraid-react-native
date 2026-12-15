@@ -657,6 +657,8 @@ Zero-hand-edit happy path: add the plugin, point at `google-services.json`, set 
 
 Optional iOS local override while developing: `ios.comraidPath` (path to the `comraid-ios` checkout, relative to generated `ios/`). Android local tips use [`scripts/publish-android-local.sh`](./scripts/publish-android-local.sh) → mavenLocal, with `-PcomraidAndroidLocal=true`. See [Native SDK versions](#native-sdk-versions).
 
+**Static frameworks (`useFrameworks: "static"`).** Supported, for example when you use `@react-native-firebase`. The iOS native code does not need Clang modules, so no Podfile patches are required. `scripts/ios-build-matrix.sh` builds the pod for a device in the default, static, and build-from-source configurations (Debug and Release). With static frameworks, remove the notification-service extension and countdown widget targets, since CocoaPods cannot mix framework and non-framework embedded targets (the script does this on its temporary copy).
+
 You may also pass `android.googleServicesFile` as a plugin option (same path). The plugin:
 
 - Applies the `com.google.gms.google-services` Gradle plugin and copies `google-services.json` when `android.googleServicesFile` is set (Expo config or plugin option)
