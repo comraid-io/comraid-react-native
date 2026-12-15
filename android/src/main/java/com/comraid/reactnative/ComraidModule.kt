@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.comraid.android.ComRaid
@@ -28,6 +30,7 @@ import com.comraid.android.models.InAppMessage
 import com.comraid.android.models.SchedulePrecision
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.WritableMap
@@ -39,9 +42,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class ComraidModule(private val reactContext: ReactApplicationContext) :
-  NativeComraidSpec(reactContext), PermissionListener, ActivityEventListener {
+  NativeComraidSpec(reactContext), PermissionListener, ActivityEventListener, LifecycleEventListener {
 
-  private var permissionPromise: Promise? = null
+  // Every caller waiting on the one permission prompt, guarded by [permissionLock].
+  private val permissionPromises = mutableListOf<Promise>()
+  private var promptShown = false
+  private val permissionLock = Any()
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private val activityWaitTimeout = Runnable { rejectWaitingForActivity() }
   private var listenersAttached = false
 
   private val foregroundListener = RemoteMessageListener { event ->
@@ -83,11 +91,14 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
   override fun initialize() {
     super.initialize()
     reactContext.addActivityEventListener(this)
+    reactContext.addLifecycleEventListener(this)
     attachNativeListeners()
   }
 
   override fun invalidate() {
     reactContext.removeActivityEventListener(this)
+    reactContext.removeLifecycleEventListener(this)
+    mainHandler.removeCallbacks(activityWaitTimeout)
     detachNativeListeners()
     super.invalidate()
   }
@@ -193,22 +204,57 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
       promise.resolve(false)
       return
     }
-    val activity = reactContext.getCurrentActivity() as? PermissionAwareActivity
-    if (activity == null) {
-      promise.reject("NO_ACTIVITY", "A foreground Activity is required to request notification permission")
+    val current = reactContext.getCurrentActivity()
+    if (current != null && current !is PermissionAwareActivity) {
+      promise.reject("NO_ACTIVITY", "The current Activity cannot request notification permission")
       return
     }
-    if (permissionPromise != null) {
-      promise.reject("REQUEST_IN_PROGRESS", "A notification permission request is already in progress")
-      return
+    // Join the prompt that is open or about to open: every caller gets the same answer.
+    val firstWaiter = synchronized(permissionLock) {
+      permissionPromises += promise
+      permissionPromises.size == 1
     }
-    permissionPromise = promise
+    if (firstWaiter) {
+      // No screen yet (cold start): wait for one instead of failing, up to a limit.
+      mainHandler.postDelayed(activityWaitTimeout, ACTIVITY_WAIT_MS)
+    }
+    promptWhenActivityIsReady()
+  }
+
+  /** Shows the system prompt as soon as a permission-capable Activity is on screen. */
+  private fun promptWhenActivityIsReady() {
+    val activity = reactContext.getCurrentActivity() as? PermissionAwareActivity ?: return
+    synchronized(permissionLock) {
+      if (promptShown || permissionPromises.isEmpty()) return
+      promptShown = true
+    }
+    mainHandler.removeCallbacks(activityWaitTimeout)
     markPermissionRequested()
     activity.requestPermissions(
       arrayOf(Manifest.permission.POST_NOTIFICATIONS),
       PERMISSION_REQUEST_CODE,
       this,
     )
+  }
+
+  private fun rejectWaitingForActivity() {
+    val waiting = synchronized(permissionLock) {
+      if (promptShown) return
+      permissionPromises.toList().also { permissionPromises.clear() }
+    }
+    waiting.forEach {
+      it.reject("NO_ACTIVITY", "No foreground Activity appeared to request notification permission")
+    }
+  }
+
+  override fun onHostResume() = promptWhenActivityIsReady()
+
+  override fun onHostPause() {
+    // Nothing to do: LifecycleEventListener requires all three methods.
+  }
+
+  override fun onHostDestroy() {
+    // Nothing to do: LifecycleEventListener requires all three methods.
   }
 
   override fun registerSubscription(promise: Promise) {
@@ -417,10 +463,12 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     if (requestCode != PERMISSION_REQUEST_CODE) return false
     val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
       NotificationManagerCompat.from(reactContext).areNotificationsEnabled()
-    val promise = permissionPromise
-    permissionPromise = null
+    val waiting = synchronized(permissionLock) {
+      promptShown = false
+      permissionPromises.toList().also { permissionPromises.clear() }
+    }
     // Permission-only: SubscribeBanner / runSubscribeFlow call register once after this resolves.
-    promise?.resolve(granted)
+    waiting.forEach { it.resolve(granted) }
     return true
   }
 
@@ -764,6 +812,9 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     private const val META_SMALL_ICON = "com.comraid.SMALL_ICON_RESOURCE"
     private const val META_NOTIFICATION_COLOR = "com.comraid.DEFAULT_NOTIFICATION_COLOR"
     private const val PERMISSION_REQUEST_CODE = 43_117
+
+    /** How long a permission request waits for a screen before it fails with NO_ACTIVITY. */
+    private const val ACTIVITY_WAIT_MS = 10_000L
     private const val PREFS_NAME = "com.comraid.reactnative"
     private const val KEY_PERMISSION_REQUESTED = "notification_permission_requested"
     private const val EVENT_MESSAGE = "comraid_message"

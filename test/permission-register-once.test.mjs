@@ -45,7 +45,7 @@ test('Android requestNotificationPermission never calls ComRaid.register', () =>
 	assert.ok(resultStart >= 0 && scheduleStart > resultStart);
 	const resultFn = source.slice(resultStart, scheduleStart);
 	assert.doesNotMatch(resultFn, /ComRaid\.register/);
-	assert.match(resultFn, /promise\?\.resolve\(granted\)/);
+	assert.match(resultFn, /waiting\.forEach \{ it\.resolve\(granted\) \}/);
 	assert.doesNotMatch(source, /registerExecutor/);
 });
 
