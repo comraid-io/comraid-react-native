@@ -35,8 +35,8 @@ test('the Android module forwards to the SDK', () => {
 test('the iOS module forwards to the SDK Objective-C bridge', () => {
 	assert.match(objc, /- \(void\)endActivity:\(NSString \*\)id/);
 	assert.match(objc, /- \(void\)listActivities:/);
-	assert.ok(objc.includes('[[ComraidBridge shared] endActivityWithId:'), 'must call endActivityWithId:');
-	assert.ok(objc.includes('[[ComraidBridge shared] listActivitiesWithCompletion:'), 'must call listActivitiesWithCompletion:');
+	assert.ok(objc.includes('[RNComraidBridge() endActivityWithId:'), 'must call endActivityWithId:');
+	assert.ok(objc.includes('[RNComraidBridge() listActivitiesWithCompletion:'), 'must call listActivitiesWithCompletion:');
 });
 
 test('the LiveActivity type is exported', () => {

@@ -21,8 +21,7 @@ Pod::Spec.new do |spec|
     :tag => spec.version.to_s,
   }
   spec.source_files = "ios/**/*.{h,m,mm,swift,cpp}"
-  spec.public_header_files = "ios/RNComraidPushDelegate.h"
-  spec.private_header_files = "ios/RNComraid.h"
+  spec.public_header_files = ["ios/RNComraidPushDelegate.h", "ios/RNComraidBridging.h"]
 
   # ComRaid iOS SDK: Swift Package Manager by default (React Native's spm_dependency).
   # Set COMRAID_IOS_PATH (local checkout, as used by the Expo plugin's ios.comraidPath
@@ -39,9 +38,7 @@ Pod::Spec.new do |spec|
 
   spec.pod_target_xcconfig = {
     "DEFINES_MODULE" => "YES",
-    "CLANG_ENABLE_MODULES" => "YES",
     "SWIFT_VERSION" => "5.0",
-    "OTHER_CPLUSPLUSFLAGS" => "$(inherited) -fcxx-modules",
   }
 
   install_modules_dependencies(spec)

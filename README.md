@@ -657,11 +657,22 @@ Zero-hand-edit happy path: add the plugin, point at `google-services.json`, set 
 
 Optional iOS local override while developing: `ios.comraidPath` (path to the `comraid-ios` checkout, relative to generated `ios/`). Android local tips use [`scripts/publish-android-local.sh`](./scripts/publish-android-local.sh) → mavenLocal, with `-PcomraidAndroidLocal=true`. See [Native SDK versions](#native-sdk-versions).
 
+**Notification icon generation.** Set `android.smallIcon` to a PNG path relative to the project root and `expo prebuild` writes `drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/<name>.png` (24/36/48/72/96 px, `resizeMode: cover`, transparent background) under `android/app/src/main/res/`, then points `com.comraid.SMALL_ICON_RESOURCE` at `<name>`. `<name>` is `android.smallIconResourceName`, or `notification_icon` when omitted. Existing generated files are overwritten; a missing source file fails prebuild. Without `smallIcon`, behaviour is unchanged (`smallIconResourceName`, default `ic_launcher`, is only written to the manifest). Use a white-on-transparent glyph; Android masks the icon to a single colour.
+
+```json
+{ "android": { "smallIcon": "./shared/notification-icon.png", "defaultNotificationColor": "#2e7d32" } }
+```
+
+ComRaid pushes are FCM data messages and the SDK always draws the notification itself, so the icon and `defaultNotificationColor` apply in the foreground, background and killed states. You do **not** need `com.google.firebase.messaging.default_notification_icon` / `_color` for ComRaid; set them only for non-ComRaid FCM notification messages your app also receives.
+
+**Static frameworks (`useFrameworks: "static"`).** Supported, for example when you use `@react-native-firebase`. The iOS native code does not need Clang modules, so no Podfile patches are required. `scripts/ios-build-matrix.sh` builds the pod for a device in the default, static, and build-from-source configurations (Debug and Release). With static frameworks, remove the notification-service extension and countdown widget targets, since CocoaPods cannot mix framework and non-framework embedded targets (the script does this on its temporary copy).
+
 You may also pass `android.googleServicesFile` as a plugin option (same path). The plugin:
 
 - Applies the `com.google.gms.google-services` Gradle plugin and copies `google-services.json` when `android.googleServicesFile` is set (Expo config or plugin option)
 - Adds the host `firebase-messaging` dependency (required because the Android SDK depends on FCM as `compileOnly`)
 - Writes Android meta-data for default channel id/name, small icon, and optional notification color (`com.comraid.*`); the color becomes the default `android.accentColor`
+- Generates the Android small icon when `android.smallIcon` is set (see below)
 - Declares `POST_NOTIFICATIONS`
 - Registers `com.comraid.android.internal.ComraidMessagingService` for FCM (disable with `android.includeMessagingService: false` if the host subclasses it)
 - Adds iOS `UIBackgroundModes` `remote-notification`
@@ -744,13 +755,13 @@ See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playgrou
 
 ## Releasing
 
-Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.2.2`).
+Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.2.3`).
 
 ```sh
 npm run check
 npm run pack:dry-run   # npm pack --dry-run + publint
-git tag 0.2.2
-git push origin 0.2.2
+git tag 0.2.3
+git push origin 0.2.3
 ```
 
 Actual `npm publish` is owned by the launch tracker (npm org / domain readiness). Draft GitHub Actions: [`.github/workflows/release-publish.yml`](./.github/workflows/release-publish.yml) — enablement blocked on [v1-tracker #35](https://github.com/comraid-io/planning/blob/main/.scratch/v1-tracker/issues/35-ci-github-actions-sdk-repos.md).

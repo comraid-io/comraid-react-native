@@ -1,0 +1,35 @@
+# Builds the ReactNativeComraid pod for a device across the iOS linking configurations
+# (default, useFrameworks: static, build React Native from source), Debug and Release.
+#
+# Blocked on enabling CI for this repo: planning/.scratch/v1-tracker/issues/35-ci-github-actions-sdk-repos.md
+# (#35 is ready-for-human: macOS runners). Until #35 lands this only runs by hand
+# (workflow_dispatch). Run the same matrix locally with: scripts/ios-build-matrix.sh
+#
+# The default example app is on a fixed Expo/RN version; to cover a newer pair, point
+# COMRAID_MATRIX_APP at a prebuilt app instead (see the script header).
+
+name: iOS build matrix
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    name: ${{ matrix.config }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [default, static, static-source, source]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm ci
+        working-directory: example
+      - run: scripts/ios-build-matrix.sh
+        env:
+          COMRAID_MATRIX_CONFIGS: ${{ matrix.config }}
