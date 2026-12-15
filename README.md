@@ -621,7 +621,7 @@ and link `ComRaid` to it in your `Podfile`, outside the app target. The app targ
 
 ```ruby
 target 'NotificationService' do
-  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.3'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.4'
 end
 ```
 
@@ -692,8 +692,8 @@ The native SDKs come from their public release channels, pinned to the releases 
 
 | Platform | Source | Default |
 |----------|--------|---------|
-| Android | [JitPack](https://jitpack.io/#comraid-io/comraid-android) | `com.github.comraid-io:comraid-android:v0.2.3` (`android/build.gradle`; override with the Gradle property `comraidAndroidVersion`) |
-| iOS | Swift Package Manager | `https://github.com/comraid-io/comraid-ios.git`, exactly `0.2.3` (`ReactNativeComraid.podspec`) |
+| Android | [JitPack](https://jitpack.io/#comraid-io/comraid-android) | `com.github.comraid-io:comraid-android:v0.2.4` (`android/build.gradle`; override with the Gradle property `comraidAndroidVersion`) |
+| iOS | Swift Package Manager | `https://github.com/comraid-io/comraid-ios.git`, exactly `0.2.4` (`ReactNativeComraid.podspec`) |
 
 Both releases include Live activities and Countdown and Pinned notifications.
 
@@ -725,7 +725,7 @@ The `ComRaid` pod is not on CocoaPods trunk. A Notification Service Extension is
 
 ```ruby
 target 'ComRaidNotificationService' do
-  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.3'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.2.4'
 end
 ```
 
@@ -738,7 +738,7 @@ end
 # equivalent: (cd ../comraid-android && ./gradlew :comraid:publishToMavenLocal)
 ```
 
-Then build with `-PcomraidAndroidLocal=true` (or set `comraidAndroidLocal=true` in the app's `gradle.properties`). That makes `android/build.gradle` use `mavenLocal()` and the plain version (for example `0.2.3`) instead of the JitPack tag. With the Expo plugin, also set the plugin option `android.useMavenLocal: true` so the generated project can read `~/.m2` (it is off by default, so published builds never depend on it). Direct `includeBuild` of `comraid-android` is not supported against Expo's AGP (the SDK ships AGP 9; Expo apps use 8.x), so use mavenLocal.
+Then build with `-PcomraidAndroidLocal=true` (or set `comraidAndroidLocal=true` in the app's `gradle.properties`). That makes `android/build.gradle` use `mavenLocal()` and the plain version (for example `0.2.4`) instead of the JitPack tag. With the Expo plugin, also set the plugin option `android.useMavenLocal: true` so the generated project can read `~/.m2` (it is off by default, so published builds never depend on it). Direct `includeBuild` of `comraid-android` is not supported against Expo's AGP (the SDK ships AGP 9; Expo apps use 8.x), so use mavenLocal.
 
 **iOS — local checkout:** set the environment variable `COMRAID_IOS_PATH` to a `comraid-ios` checkout whenever you run `pod install`. The podspec then uses the `ComRaid` pod from the Podfile instead of Swift Package Manager. In a Podfile:
 
@@ -757,13 +757,13 @@ See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playgrou
 
 ## Releasing
 
-Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.2.3`).
+Package version is `package.json` / podspec `spec.version` (SemVer, **no `v` prefix** on the git tag — e.g. `0.2.4`).
 
 ```sh
 npm run check
 npm run pack:dry-run   # npm pack --dry-run + publint
-git tag 0.2.3
-git push origin 0.2.3
+git tag 0.2.4
+git push origin 0.2.4
 ```
 
 Actual `npm publish` is owned by the launch tracker (npm org / domain readiness). Draft GitHub Actions: [`.github/workflows/release-publish.yml`](./.github/workflows/release-publish.yml) — enablement blocked on [v1-tracker #35](https://github.com/comraid-io/planning/blob/main/.scratch/v1-tracker/issues/35-ci-github-actions-sdk-repos.md).
