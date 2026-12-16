@@ -339,6 +339,46 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
   }];
 }
 
+- (void)startActivity:(NSString *)id
+                type:(NSString *)type
+          attributes:(NSDictionary *)attributes
+             content:(NSDictionary *)content
+     staleDateMillis:(double)staleDateMillis
+             resolve:(RCTPromiseResolveBlock)resolve
+              reject:(RCTPromiseRejectBlock)reject
+{
+  [RNComraidBridge() startActivityWithId:id
+                                    type:type
+                              attributes:attributes
+                                 content:content
+                         staleDateMillis:staleDateMillis
+                              completion:^(NSDictionary *value, NSError *error) {
+    if (error) {
+      RNComraidReject(error, reject);
+    } else {
+      resolve(value);
+    }
+  }];
+}
+
+- (void)updateActivity:(NSString *)id
+               content:(NSDictionary *)content
+       staleDateMillis:(double)staleDateMillis
+               resolve:(RCTPromiseResolveBlock)resolve
+                reject:(RCTPromiseRejectBlock)reject
+{
+  [RNComraidBridge() updateActivityWithId:id
+                                  content:content
+                          staleDateMillis:staleDateMillis
+                               completion:^(NSError *error) {
+    if (error) {
+      RNComraidReject(error, reject);
+    } else {
+      resolve(@YES);
+    }
+  }];
+}
+
 - (void)listActivities:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject
 {

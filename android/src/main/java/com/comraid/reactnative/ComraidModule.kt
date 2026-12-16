@@ -33,6 +33,7 @@ import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.modules.core.PermissionAwareActivity
@@ -187,6 +188,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
         ),
       )
       putBoolean("exactAlarmsAvailable", value.exactAlarmsAvailable)
+      putBoolean("liveActivitiesEnabled", false)
     }
   }
 
@@ -347,6 +349,23 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
   override fun endActivity(id: String, promise: Promise) = resolve(promise) {
     ComRaid.endLiveActivity(id)
   }
+
+  // An Android live update is always started by the server, so there is nothing to start here.
+  override fun startActivity(
+    id: String,
+    type: String,
+    attributes: ReadableMap,
+    content: ReadableMap,
+    staleDateMillis: Double,
+    promise: Promise,
+  ) = promise.resolve(null)
+
+  override fun updateActivity(
+    id: String,
+    content: ReadableMap,
+    staleDateMillis: Double,
+    promise: Promise,
+  ) = promise.resolve(false)
 
   override fun listActivities(promise: Promise) = resolve(promise) {
     Arguments.createArray().apply {

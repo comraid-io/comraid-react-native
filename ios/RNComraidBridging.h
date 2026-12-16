@@ -58,6 +58,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)acknowledgeOpenedWithDeliveryId:(NSString * _Nonnull)deliveryId attributionToken:(NSString * _Nonnull)attributionToken actionId:(NSString * _Nullable)actionId completion:(void (^ _Nonnull)(BOOL, NSError * _Nullable))completion;
 - (void)listActivitiesWithCompletion:(void (^ _Nonnull)(NSArray * _Nullable, NSError * _Nullable))completion;
 - (void)endActivityWithId:(NSString * _Nonnull)id completion:(void (^ _Nonnull)(BOOL, NSError * _Nullable))completion;
+- (void)startActivityWithId:(NSString * _Nonnull)id type:(NSString * _Nonnull)type attributes:(NSDictionary * _Nonnull)attributes content:(NSDictionary * _Nonnull)content staleDateMillis:(double)staleDateMillis completion:(void (^ _Nonnull)(NSDictionary * _Nullable, NSError * _Nullable))completion;
+- (void)updateActivityWithId:(NSString * _Nonnull)id content:(NSDictionary * _Nonnull)content staleDateMillis:(double)staleDateMillis completion:(void (^ _Nonnull)(NSError * _Nullable))completion;
 - (void)flushAcksWithCompletion:(void (^ _Nonnull)(NSError * _Nullable))completion;
 
 @end

@@ -89,6 +89,8 @@ export interface Capabilities {
 	notificationsEnabled: boolean;
 	authorizationStatus: string;
 	exactAlarmsAvailable: boolean;
+	/** iOS 16.2+: whether the person allows Live Activities for the app. `false` on Android. */
+	liveActivitiesEnabled: boolean;
 }
 
 export interface ScheduleResult {
@@ -227,6 +229,23 @@ export type LiveActivity = {
 	type: string;
 };
 
+/** A JSON object: values keep their types (string, number, boolean, array, object, null). */
+export type JsonObject = { [key: string]: unknown };
+
+/** Options for `startActivity`. */
+export type StartActivityOptions = {
+	/** Your own activity id, the same one used in the ComRaid API. 1 to 128 characters of letters, digits and `. _ : -`. */
+	id: string;
+	/** The kind of activity, for example `delivery`. 1 to 64 characters of the same set. One layout can switch on it. */
+	type: string;
+	/** What never changes for this activity, for example an order number. */
+	attributes?: JsonObject;
+	/** The first state. Use the same keys your server will send as `content_state`. */
+	content: JsonObject;
+	/** When the content counts as out of date. */
+	staleDate?: Date;
+};
+
 export type Unsubscribe = () => void;
 
 export type EventSubscription = { remove(): void };
@@ -358,6 +377,18 @@ function parseRemoteMessage(raw: unknown): RemoteMessage {
 		countdownEndsAt: epochMillisOrNull(value.countdownEndsAt),
 		pinnedUntil: epochMillisOrNull(value.pinnedUntil),
 	};
+}
+
+function isPlainObject(value: unknown): value is JsonObject {
+	return value != null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Milliseconds since the epoch for a native call, 0 when there is no stale date. */
+function staleMillis(staleDate: Date | undefined): number {
+	if (staleDate == null) return 0;
+	const millis = staleDate instanceof Date ? staleDate.getTime() : NaN;
+	if (!Number.isFinite(millis)) throw new TypeError('staleDate must be a valid Date');
+	return millis;
 }
 
 export function createComRaid(nativeModule: Spec | null, events: EventBus) {
@@ -713,6 +744,52 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 				throw new TypeError('id must be a non-empty string');
 			}
 			return native().endActivity(id);
+		},
+
+		/**
+		 * Start the generic Live activity on iPhone and tell ComRaid about it, so your server can update and
+		 * end it through the API. Needs a widget for it in your Widget Extension (the Expo plugin's
+		 * `ios.liveActivityWidget` adds one) and iOS 16.2. Starting an id that is already running returns it.
+		 *
+		 * Resolves `null` on Android: an Android live update is always started by your server.
+		 * Rejects with a code that says what to fix: `ACTIVITIES_DISABLED` (Live Activities are off for
+		 * the app), `ACTIVITIES_UNSUPPORTED`, `INVALID_ACTIVITY_ID`, `INVALID_ACTIVITY_TYPE`,
+		 * `ACTIVITY_TOO_LARGE`, `INVALID_ACTIVITY_DATA` or `ACTIVITY_START_FAILED`.
+		 */
+		async startActivity(options: StartActivityOptions): Promise<LiveActivity | null> {
+			if (options == null || typeof options !== 'object') {
+				throw new TypeError('startActivity needs an options object');
+			}
+			const { id, type, attributes, content, staleDate } = options;
+			if (typeof id !== 'string' || !id.trim()) throw new TypeError('id must be a non-empty string');
+			if (typeof type !== 'string' || !type.trim()) throw new TypeError('type must be a non-empty string');
+			if (!isPlainObject(content)) throw new TypeError('content must be an object');
+			if (attributes != null && !isPlainObject(attributes)) {
+				throw new TypeError('attributes must be an object');
+			}
+			const started = await native().startActivity(
+				id,
+				type,
+				(attributes ?? {}) as never,
+				content as never,
+				staleMillis(staleDate),
+			);
+			if (started == null || typeof started.id !== 'string') return null;
+			return { id: started.id, type: typeof started.type === 'string' ? started.type : type };
+		},
+
+		/**
+		 * Change a running generic Live activity from the app, with no server call. Resolves `false` on
+		 * Android, and rejects with `ACTIVITY_NOT_RUNNING` for an id that is not running.
+		 */
+		async updateActivity(
+			id: string,
+			content: JsonObject,
+			options: { staleDate?: Date } = {},
+		): Promise<boolean> {
+			if (typeof id !== 'string' || !id.trim()) throw new TypeError('id must be a non-empty string');
+			if (!isPlainObject(content)) throw new TypeError('content must be an object');
+			return native().updateActivity(id, content as never, staleMillis(options?.staleDate));
 		},
 
 		/** Live activities running on this device, as `{ id, type }`. */
