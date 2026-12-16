@@ -334,7 +334,39 @@ A Live activity puts one thing on the lock screen or in the notification shade t
 | **Started by** | Your server | Your app, with Apple's API (`pushType: .token`) |
 | **Needs** | Notification permission | iOS 16.2 or later, `NSSupportsLiveActivities` set to `YES` in `Info.plist`, a Widget Extension |
 
-JavaScript cannot define or start an iOS Live Activity: its attributes and widget are Swift types. Start it in your app's native code and hand it to ComRaid so the update token reaches your server. Call `trackRunningActivities` once at launch so activities that outlived the process are tracked again:
+**Start one from JavaScript (iPhone).** ComRaid ships one generic iPhone activity whose data is free-form JSON, so you do not write `ActivityAttributes`. You need a widget for it (below) and then:
+
+```ts
+await ComRaid.login('user_123');
+
+const started = await ComRaid.startActivity({
+  id: 'order_8392',
+  type: 'delivery',
+  attributes: { orderNumber: '8392' },                  // what never changes
+  content: { status: 'preparing', progress: 10 },       // the first state
+});
+// started is { id, type } on iPhone, and null on Android (your server starts those)
+
+// Your server now updates it with POST /activities/order_8392/updates, and the keys of its
+// content_state are the keys of `content`. From the app you can also change it directly:
+await ComRaid.updateActivity('order_8392', { status: 'on_the_way', progress: 60 });
+await ComRaid.endActivity('order_8392');
+```
+
+**The widget.** With the Expo plugin set `ios.liveActivityWidget: true`: it adds a ready layout to the app's Widget Extension (the same extension as `ios.countdownWidget`, so one extra signing profile). The ready layout reads these keys from the content first and then the attributes, so your server can restyle an activity without an app release:
+
+| Key | Type | Used for |
+|---|---|---|
+| `title`, `body` | string | the headline and the line under it |
+| `status` | string | a short label on the right |
+| `progress` | number 0 to 100 | a progress bar |
+| `icon` | string | an SF Symbol name |
+| `color` | string `#RRGGBB` | the accent color |
+| `background` | string `#RRGGBB` or `#RRGGBBAA` | the Lock Screen background |
+
+For your own layout, write a Swift file that declares `struct ComRaidCustomLiveActivity: Widget` (an `ActivityConfiguration(for: ComRaidActivityAttributes.self)`) and point the plugin at it: `ios.liveActivityWidget: { swiftFile: './live-activity/Layout.swift' }`. Prebuild copies your file in, so `expo prebuild --clean` keeps it. In a bare app, add `ComRaidGenericLiveActivity()` from the `ComRaidWidgets` product of the [iOS SDK](https://github.com/comraid-io/comraid-ios) to your Widget Extension and set `NSSupportsLiveActivities`.
+
+If you define your own `ActivityAttributes` in Swift instead, start the activity in your app's native code and hand it to ComRaid so the update token reaches your server. Call `trackRunningActivities` once at launch so activities that outlived the process are tracked again. Generic activities need no launch call:
 
 ```swift
 // Where you start the activity
@@ -352,6 +384,16 @@ await ComRaid.shared.trackRunningActivities(of: DeliveryAttributes.self, type: "
 ```
 
 The Contact must be logged in: ComRaid refuses activity tokens from anonymous Subscriptions, so the native SDK waits and sends once they are. Live activities need a native SDK version that includes them (see [Native SDK versions](#native-sdk-versions)).
+
+#### `startActivity(options): Promise<LiveActivity | null>`
+
+Start the generic iPhone Live activity and tell ComRaid about it. `options`: `id` and `type` (1 to 128 and 1 to 64 characters of letters, digits and `. _ : -`), optional `attributes`, `content` (the first state; values keep their JSON types), and optional `staleDate`. Starting an id that is already running returns it. Resolves `null` on Android, where your server starts the live update.
+
+Rejects with a `code` that says what to fix: `ACTIVITIES_DISABLED` (Live Activities are off for the app), `ACTIVITIES_UNSUPPORTED` (before iOS 16.2), `INVALID_ACTIVITY_ID`, `INVALID_ACTIVITY_TYPE`, `ACTIVITY_TOO_LARGE` (Apple allows about 4 KB for attributes and content together), `INVALID_ACTIVITY_DATA` or `ACTIVITY_START_FAILED`. A wrong argument type is a `TypeError`. `getCapabilities()` has `liveActivitiesEnabled` so you can hide a button first.
+
+#### `updateActivity(id, content, options?): Promise<boolean>`
+
+Change a running generic activity from the app, with no server call. `options.staleDate` is optional. Resolves `false` on Android, and rejects with `ACTIVITY_NOT_RUNNING` for an id that is not running.
 
 #### `listActivities(): Promise<LiveActivity[]>`
 
@@ -682,6 +724,7 @@ You may also pass `android.googleServicesFile` as a plugin option (same path). T
 - With `ios.storageSuiteName`, adds the App Group entitlement on the main app (pass the same id to `initialize`)
 - Wires AppDelegate for APNs token + `UNUserNotificationCenter` delegate via `RNComraidPushDelegate` (disable with `ios.wireAppDelegate: false` for bare apps that install the delegate themselves)
 - With `ios.countdownWidget: true`, adds a `ComRaidCountdownWidget` Widget Extension (bundle id `<app bundle id>.ComRaidCountdownWidget`) that draws a timer's countdown as a Live Activity on the Lock Screen and in the Dynamic Island, and sets `NSSupportsLiveActivities` on the app. The extension needs iOS 16.2 or later, links the `ComRaid` pod like the notification extension, and is registered with EAS Build. It is **off by default** because it adds a target to the app, which needs its own signing profile. Without it, `showCountdown` on iOS shows only the ordinary notification.
+- With `ios.liveActivityWidget: true`, the same extension also holds a ready layout for the generic Live activity (`startActivity`), reading `title`, `body`, `status`, `progress`, `icon`, `color` and `background`. With `ios.liveActivityWidget: { swiftFile: './live-activity/Layout.swift' }` it holds your own layout instead: the file must declare `struct ComRaidCustomLiveActivity: Widget`, and is copied in on every prebuild. Either option adds the extension and sets `NSSupportsLiveActivities`; the extension is created once, so run `expo prebuild --clean` after changing these options.
 - With `ios.notificationServiceExtension: true`, adds a `ComRaidNotificationService` Notification Service Extension (bundle id `<app bundle id>.ComRaidNotificationService`) that shows push images/action buttons and sends the delivered ACK via `RemoteNotificationDisplay.enrich` (bakes in `storageSuiteName` + App Group entitlement), links it to the `ComRaid` pod (from the public repository at the same release), and registers it with EAS Build (`extra.eas.build.experimental.ios.appExtensions`). It signs with `ios.appleTeamId` (plugin option or Expo `ios.appleTeamId`), else the app target's team. If you use a local checkout (`ios.comraidPath`), the extension uses the same `:path`.
 
 App ID is passed at runtime via `initialize`, not only in the plugin. Create the Firebase project / APNs key in the provider consoles; the plugin only applies the native wiring.
