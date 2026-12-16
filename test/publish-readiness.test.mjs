@@ -10,13 +10,13 @@ test('Android native SDK defaults to the released JitPack build; mavenLocal is o
 	const gradle = fs.readFileSync(path.join(root, 'android/build.gradle'), 'utf8');
 	assert.match(
 		gradle,
-		/com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: 'v0\.2\.4'\}/,
+		/com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: 'v0\.3\.0'\}/,
 	);
 	assert.match(gradle, /https:\/\/jitpack\.io/);
 	assert.match(gradle, /includeGroup 'com\.github\.comraid-io'/);
 	// Local development keeps working, behind -PcomraidAndroidLocal=true.
 	assert.match(gradle, /comraidAndroidLocal/);
-	assert.match(gradle, /com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: '0\.2\.4'\}/);
+	assert.match(gradle, /com\.github\.comraid-io:comraid-android:\$\{findProperty\('comraidAndroidVersion'\) \?: '0\.3\.0'\}/);
 	assert.doesNotMatch(gradle, /0\.1\.0-SNAPSHOT/);
 });
 
@@ -88,7 +88,7 @@ test('Expo plugin documents local native path overrides for Android and iOS', as
 
 test('package scripts cover npm pack and publint dry runs', () => {
 	const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-	assert.equal(pkg.version, '0.2.4');
+	assert.equal(pkg.version, '0.3.0');
 	assert.match(pkg.scripts['pack:check'], /npm pack --dry-run/);
 	assert.match(pkg.scripts.publint, /publint/);
 	assert.equal(pkg.publishConfig?.access, 'public');
