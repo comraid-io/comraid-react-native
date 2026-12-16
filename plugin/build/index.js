@@ -186,8 +186,12 @@ function withComRaid(config, options = {}) {
     config = withNotificationServiceExtension(config, ios, iosComraidPath);
   }
 
-  if (ios.countdownWidget === true) {
-    config = withCountdownWidget(config, ios, iosComraidPath);
+  const liveActivityWidget = parseLiveActivityWidget(ios.liveActivityWidget);
+  if (ios.countdownWidget === true || liveActivityWidget) {
+    config = withCountdownWidget(config, ios, iosComraidPath, {
+      countdown: ios.countdownWidget === true,
+      liveActivityWidget,
+    });
   }
 
   return config;
@@ -239,14 +243,38 @@ function withNotificationServiceExtension(config, ios, comraidPath = '') {
 }
 
 /**
- * The Live Activity widget that draws a timer's countdown on the Lock Screen and in the Dynamic Island.
- * Off by default: it adds an extension target to the app, which needs its own signing profile.
+ * `ios.liveActivityWidget`: `true` for the default layout, or `{ swiftFile }` to draw your own.
+ * @returns {null | { swiftFile?: string }}
  */
-function withCountdownWidget(config, ios, comraidPath = '') {
-  const bundleIdentifier = config.ios?.bundleIdentifier;
-  if (!bundleIdentifier) {
-    throw new Error('@comraid/react-native: ios.countdownWidget needs expo.ios.bundleIdentifier');
+function parseLiveActivityWidget(value) {
+  if (value == null || value === false) return null;
+  if (value === true) return {};
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    if (value.swiftFile != null && (typeof value.swiftFile !== 'string' || !value.swiftFile.trim())) {
+      throw new Error(
+        '@comraid/react-native: ios.liveActivityWidget.swiftFile must be a path to a Swift file',
+      );
+    }
+    return value.swiftFile ? { swiftFile: value.swiftFile.trim() } : {};
   }
+  throw new Error(
+    '@comraid/react-native: ios.liveActivityWidget must be true or { swiftFile: "./path/Layout.swift" }',
+  );
+}
+
+/**
+ * The widget extension: the Live Activity widgets that draw a timer's countdown (`ios.countdownWidget`)
+ * and the generic Live activity (`ios.liveActivityWidget`), in one extension so the app needs a single
+ * extra signing profile. Off by default: it adds an extension target, which needs its own profile.
+ */
+function withCountdownWidget(config, ios, comraidPath = '', which = { countdown: true }) {
+  const bundleIdentifier = config.ios?.bundleIdentifier;
+  const option = which.liveActivityWidget && !which.countdown ? 'ios.liveActivityWidget' : 'ios.countdownWidget';
+  if (!bundleIdentifier) {
+    throw new Error(`@comraid/react-native: ${option} needs expo.ios.bundleIdentifier`);
+  }
+  const generic = Boolean(which.liveActivityWidget) && !which.liveActivityWidget.swiftFile;
+  const customPath = which.liveActivityWidget?.swiftFile;
   const versions = {
     version: config.version ?? '1.0.0',
     buildNumber: config.ios?.buildNumber ?? '1',
@@ -260,7 +288,21 @@ function withCountdownWidget(config, ios, comraidPath = '') {
     'ios',
     current => {
       const iosRoot = current.modRequest.platformProjectRoot;
-      writeCountdownWidgetFiles(iosRoot, versions);
+      let customSwiftSource;
+      if (customPath) {
+        const resolved = path.resolve(current.modRequest.projectRoot, customPath);
+        if (!fs.existsSync(resolved)) {
+          throw new Error(
+            `@comraid/react-native: ios.liveActivityWidget.swiftFile not found: ${resolved}`,
+          );
+        }
+        customSwiftSource = fs.readFileSync(resolved, 'utf8');
+      }
+      writeCountdownWidgetFiles(iosRoot, versions, {
+        countdown: Boolean(which.countdown),
+        generic,
+        customSwiftSource,
+      });
       const podfilePath = path.join(iosRoot, 'Podfile');
       const podfile = fs.readFileSync(podfilePath, 'utf8');
       fs.writeFileSync(
@@ -274,6 +316,8 @@ function withCountdownWidget(config, ios, comraidPath = '') {
     addCountdownWidgetTarget(current.modResults, {
       bundleIdentifier,
       developmentTeam: ios.appleTeamId ?? config.ios?.appleTeamId,
+      generic,
+      custom: Boolean(customPath),
       ...versions,
     });
     return current;

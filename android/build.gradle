@@ -84,13 +84,13 @@ dependencies {
   //    (JitPack flattens the single published module to the repo coordinate)
   //  - -PcomraidAndroidLocal=true: com.github.comraid-io:comraid-android:<version> from mavenLocal()
   // Override the version with -PcomraidAndroidVersion=... (tag for JitPack,
-  // e.g. v0.2.4; plain version e.g. 0.2.4 for local).
+  // e.g. v0.3.0; plain version e.g. 0.3.0 for local).
   def localComraid = rootProject.findProject(":comraid")
   if (localComraid != null) {
     implementation localComraid
   } else if (comraidUseLocal) {
-    implementation "com.github.comraid-io:comraid-android:${findProperty('comraidAndroidVersion') ?: '0.2.4'}"
+    implementation "com.github.comraid-io:comraid-android:${findProperty('comraidAndroidVersion') ?: '0.3.0'}"
   } else {
-    implementation "com.github.comraid-io:comraid-android:${findProperty('comraidAndroidVersion') ?: 'v0.2.4'}"
+    implementation "com.github.comraid-io:comraid-android:${findProperty('comraidAndroidVersion') ?: 'v0.3.0'}"
   }
 }

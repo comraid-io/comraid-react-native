@@ -28,19 +28,11 @@ function escapeXml(value) {
  * left, the ticking timer on the right, resting at 00:00 for the right-side style. The extension
  * links the `ComRaid` pod, which has no `ComRaidWidgets` product, so the view is written out here.
  */
-const CW_SWIFT_SOURCE = `import ActivityKit
-import ComRaid
-import SwiftUI
-import WidgetKit
+const CW_GENERIC_SWIFT_FILE = "ComRaidGenericWidget.swift";
+const CW_CUSTOM_SWIFT_FILE = "ComRaidCustomLiveActivity.swift";
 
-@main
-struct ComRaidCountdownWidgetBundle: WidgetBundle {
-  var body: some Widget {
-    ComRaidCountdownWidget()
-  }
-}
-
-struct ComRaidCountdownWidget: Widget {
+/** The countdown widget and its timer text, as Swift. */
+const CW_COUNTDOWN_WIDGET = `struct ComRaidCountdownWidget: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: ComRaidCountdownAttributes.self) { context in
       HStack(alignment: .center, spacing: 12) {
@@ -98,6 +90,39 @@ struct CountdownText: View {
 }
 `;
 
+/** The default layout for the generic Live activity (see `templates/ComRaidGenericWidget.swift`). */
+const CW_GENERIC_WIDGET_SOURCE = fs.readFileSync(
+  path.join(__dirname, "templates", "ComRaidGenericWidget.swift"),
+  "utf8",
+);
+
+/**
+ * The widget bundle's Swift file: the `@main` bundle with the widgets that are on, plus the countdown
+ * widget itself when it is on. The generic layout and a custom layout are their own files.
+ * @param {{ countdown?: boolean, generic?: boolean, custom?: boolean }} [options]
+ */
+function widgetSwiftSource({ countdown = true, generic = false, custom = false } = {}) {
+  const entries = [];
+  if (countdown) entries.push("ComRaidCountdownWidget()");
+  if (generic) entries.push("ComRaidGenericWidget()");
+  if (custom) entries.push("ComRaidCustomLiveActivity()");
+  return `import ActivityKit
+import ComRaid
+import SwiftUI
+import WidgetKit
+
+@main
+struct ComRaidCountdownWidgetBundle: WidgetBundle {
+  var body: some Widget {
+${entries.map((entry) => `    ${entry}`).join("\n")}
+  }
+}
+${countdown ? `\n${CW_COUNTDOWN_WIDGET}` : ""}`;
+}
+
+/** The countdown-only source, as it was before the generic activity existed. */
+const CW_SWIFT_SOURCE = widgetSwiftSource({ countdown: true });
+
 /** Info.plist for the widget extension. Versions must match the host app. */
 function countdownWidgetPlist({ version, buildNumber }) {
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -154,12 +179,28 @@ end
 `;
 }
 
-/** Writes the widget's Swift source and Info.plist under `ios/<target>/`. */
-function writeCountdownWidgetFiles(iosRoot, versions) {
+/**
+ * Writes the widget's Swift sources and Info.plist under `ios/<target>/`. Without options it writes
+ * the countdown widget only, as before.
+ * @param {string} iosRoot
+ * @param {{ version: string, buildNumber: string }} versions
+ * @param {{ countdown?: boolean, generic?: boolean, customSwiftSource?: string }} [options]
+ */
+function writeCountdownWidgetFiles(iosRoot, versions, options = {}) {
+  const countdown = options.countdown ?? true;
+  const generic = options.generic === true;
+  const custom = typeof options.customSwiftSource === "string";
   const dir = path.join(iosRoot, CW_TARGET_NAME);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, CW_SWIFT_FILE), CW_SWIFT_SOURCE);
+  fs.writeFileSync(path.join(dir, CW_SWIFT_FILE), widgetSwiftSource({ countdown, generic, custom }));
+  if (generic) fs.writeFileSync(path.join(dir, CW_GENERIC_SWIFT_FILE), CW_GENERIC_WIDGET_SOURCE);
+  if (custom) fs.writeFileSync(path.join(dir, CW_CUSTOM_SWIFT_FILE), options.customSwiftSource);
   fs.writeFileSync(path.join(dir, CW_PLIST_FILE), countdownWidgetPlist(versions));
+}
+
+/** The Swift files the widget target compiles for these options. */
+function widgetSwiftFiles({ generic = false, custom = false } = {}) {
+  return [CW_SWIFT_FILE, ...(generic ? [CW_GENERIC_SWIFT_FILE] : []), ...(custom ? [CW_CUSTOM_SWIFT_FILE] : [])];
 }
 
 function newer(a, b) {
@@ -171,7 +212,7 @@ function newer(a, b) {
 /**
  * Adds the widget extension target to the Xcode project and embeds it in the app (idempotent).
  * @param {import('xcode').XcodeProject} project
- * @param {{ bundleIdentifier: string, developmentTeam?: string, version: string, buildNumber: string }} options
+ * @param {{ bundleIdentifier: string, developmentTeam?: string, version: string, buildNumber: string, generic?: boolean, custom?: boolean }} options
  */
 function addCountdownWidgetTarget(project, options) {
   if (project.pbxTargetByName(CW_TARGET_NAME)) return project;
@@ -179,7 +220,8 @@ function addCountdownWidgetTarget(project, options) {
   objects.PBXTargetDependency = objects.PBXTargetDependency || {};
   objects.PBXContainerItemProxy = objects.PBXContainerItemProxy || {};
 
-  const group = project.addPbxGroup([CW_SWIFT_FILE, CW_PLIST_FILE], CW_TARGET_NAME, CW_TARGET_NAME);
+  const swiftFiles = widgetSwiftFiles(options);
+  const group = project.addPbxGroup([...swiftFiles, CW_PLIST_FILE], CW_TARGET_NAME, CW_TARGET_NAME);
   project.addToPbxGroup(group.uuid, project.getFirstProject().firstProject.mainGroup);
 
   const target = project.addTarget(
@@ -188,7 +230,7 @@ function addCountdownWidgetTarget(project, options) {
     CW_TARGET_NAME,
     `${options.bundleIdentifier}.${CW_BUNDLE_SUFFIX}`,
   );
-  project.addBuildPhase([CW_SWIFT_FILE], "PBXSourcesBuildPhase", "Sources", target.uuid);
+  project.addBuildPhase(swiftFiles, "PBXSourcesBuildPhase", "Sources", target.uuid);
   project.addBuildPhase([], "PBXResourcesBuildPhase", "Resources", target.uuid);
   project.addBuildPhase([], "PBXFrameworksBuildPhase", "Frameworks", target.uuid);
 
@@ -236,11 +278,16 @@ function addEasWidgetExtension(config, bundleIdentifier) {
 }
 
 module.exports = {
+  CW_CUSTOM_SWIFT_FILE,
+  CW_GENERIC_SWIFT_FILE,
+  CW_GENERIC_WIDGET_SOURCE,
   CW_SWIFT_SOURCE,
   CW_TARGET_NAME,
   addCountdownWidgetPodTarget,
   addCountdownWidgetTarget,
   addEasWidgetExtension,
   countdownWidgetPlist,
+  widgetSwiftFiles,
+  widgetSwiftSource,
   writeCountdownWidgetFiles,
 };

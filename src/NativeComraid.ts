@@ -5,6 +5,8 @@ export type NativeCapabilities = {
 	notificationsEnabled: boolean;
 	authorizationStatus: string;
 	exactAlarmsAvailable: boolean;
+	/** iOS 16.2+: the person allows Live Activities for the app. Absent on Android. */
+	liveActivitiesEnabled?: boolean;
 };
 
 export type NativeScheduleResult = {
@@ -95,6 +97,23 @@ export interface Spec extends TurboModule {
 	endActivity(id: string): Promise<boolean>;
 	/** Live activities running on this device. */
 	listActivities(): Promise<ReadonlyArray<NativeLiveActivity>>;
+	/**
+	 * Start the generic iPhone Live activity. Resolves null on Android, where the server starts it.
+	 * `staleDateMillis` is 0 for none.
+	 */
+	startActivity(
+		id: string,
+		type: string,
+		attributes: CodegenTypes.UnsafeObject,
+		content: CodegenTypes.UnsafeObject,
+		staleDateMillis: number,
+	): Promise<NativeLiveActivity | null>;
+	/** Change a running generic activity from the app. Resolves false on Android. */
+	updateActivity(
+		id: string,
+		content: CodegenTypes.UnsafeObject,
+		staleDateMillis: number,
+	): Promise<boolean>;
 	getCapabilities(): Promise<NativeCapabilities>;
 	getToken(): Promise<string>;
 	/** Resolves a `NativeRemoteMessage`; codegen cannot type string maps, so it is untyped here. */
