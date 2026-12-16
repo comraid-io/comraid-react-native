@@ -28,7 +28,7 @@ npm install   # .npmrc sets legacy-peer-deps (the local file:.. package trips np
 
 ## Native SDK artifacts
 
-Defaults (shipped with `@comraid/react-native`): Android `com.github.comraid-io:comraid-android:v0.2.4` from JitPack, iOS `ComRaid` `0.2.4` from Swift Package Manager.
+Defaults (shipped with `@comraid/react-native`): Android `com.github.comraid-io:comraid-android:v0.3.0` from JitPack, iOS `ComRaid` `0.3.0` from Swift Package Manager.
 
 ### Against the released artifacts
 
