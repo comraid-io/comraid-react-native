@@ -67,7 +67,7 @@ test('Expo plugin documents local native path overrides for Android and iOS', as
 	assert.equal(applyComraidPodPathOverride(withPath, '../comraid-ios'), withPath);
 
 	const nse = addNotificationServicePodTarget(withPath, { comraidPath: '../comraid-ios' });
-	assert.match(nse, /target 'ComRaidNotificationService' do\n  pod 'ComRaid', :path => '\.\.\/comraid-ios'\nend/);
+	assert.match(nse, /target 'ComRaidNotificationService' do\n  use_frameworks! .*\n  use_frameworks! .*\n  pod 'ComRaid', :path => '\.\.\/comraid-ios'\nend/);
 
 	const projectGradle = `buildscript {\n  repositories {\n    google()\n  }\n}\n\nallprojects {\n  repositories {\n    google()\n    mavenCentral()\n  }\n}\n`;
 	const withMavenLocal = ensureMavenLocalRepository(projectGradle);
@@ -88,7 +88,7 @@ test('Expo plugin documents local native path overrides for Android and iOS', as
 
 test('package scripts cover npm pack and publint dry runs', () => {
 	const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-	assert.equal(pkg.version, '0.3.0');
+	assert.equal(pkg.version, '0.3.1');
 	assert.match(pkg.scripts['pack:check'], /npm pack --dry-run/);
 	assert.match(pkg.scripts.publint, /publint/);
 	assert.equal(pkg.publishConfig?.access, 'public');

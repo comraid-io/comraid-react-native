@@ -10,6 +10,11 @@ const NSE_PLIST_FILE = `${NSE_TARGET_NAME}-Info.plist`;
 const NSE_ENTITLEMENTS_FILE = `${NSE_TARGET_NAME}.entitlements`;
 const DEFAULT_DEPLOYMENT_TARGET = '15.1';
 const PODFILE_TAG = 'comraid-notification-service';
+// CocoaPods refuses to embed an extension into a host app unless both use frameworks, so an
+// extension target repeats the host's `use_frameworks!` lines (Expo's `ios.useFrameworks` and the
+// USE_FRAMEWORKS environment variable). Without them, `pod install` fails for static-framework apps.
+const USE_FRAMEWORKS_LINES = `  use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if defined?(podfile_properties) && podfile_properties['ios.useFrameworks']
+  use_frameworks! :linkage => ENV['USE_FRAMEWORKS'].to_sym if ENV['USE_FRAMEWORKS']`;
 
 function escapeXml(value) {
   return String(value)
@@ -189,6 +194,7 @@ function addNotificationServicePodTarget(podfile, options = {}) {
 
 # @generated begin ${PODFILE_TAG}
 target '${NSE_TARGET_NAME}' do
+${USE_FRAMEWORKS_LINES}
 ${podLine}
 end
 # @generated end ${PODFILE_TAG}
@@ -346,6 +352,7 @@ module.exports = {
   NSE_TARGET_NAME,
   NSE_SWIFT_SOURCE,
   NSE_ENTITLEMENTS_FILE,
+  USE_FRAMEWORKS_LINES,
   addEasAppExtension,
   addNotificationServicePodTarget,
   addNotificationServiceTarget,

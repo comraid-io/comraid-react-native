@@ -5,6 +5,7 @@ const path = require("path");
 
 const {
   COMRAID_IOS_VERSION,
+  USE_FRAMEWORKS_LINES,
   hostBuildSetting,
   unquote,
 } = require("./notification-service-extension");
@@ -173,6 +174,7 @@ function addCountdownWidgetPodTarget(podfile, options = {}) {
 
 # @generated begin ${PODFILE_TAG}
 target '${CW_TARGET_NAME}' do
+${USE_FRAMEWORKS_LINES}
 ${podLine}
 end
 # @generated end ${PODFILE_TAG}
