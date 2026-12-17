@@ -7,6 +7,9 @@ const POST_NOTIFICATIONS = 'android.permission.POST_NOTIFICATIONS';
 const FCM_EVENT = 'com.google.firebase.MESSAGING_EVENT';
 const FIREBASE_MESSAGING_DEPENDENCY = 'com.google.firebase:firebase-messaging:24.1.1';
 const DEFAULT_NOTIFICATION_COLOR_META = 'com.comraid.DEFAULT_NOTIFICATION_COLOR';
+const DEFAULT_CHANNEL_IMPORTANCE_META = 'com.comraid.DEFAULT_CHANNEL_IMPORTANCE';
+const DEFAULT_CHANNEL_SOUND_META = 'com.comraid.DEFAULT_CHANNEL_SOUND';
+const DEFAULT_CHANNEL_IMPORTANCES = ['min', 'low', 'default', 'high'];
 const APP_DELEGATE_TAG = 'comraid-push';
 
 /**
@@ -86,6 +89,39 @@ function ensureNotificationColorMeta(application, color) {
       'android:value': color,
     },
   });
+  return application;
+}
+
+function setApplicationMeta(application, name, value) {
+  if (!Array.isArray(application['meta-data'])) {
+    application['meta-data'] = [];
+  }
+  const existing = application['meta-data'].find(entry => entry?.$?.['android:name'] === name);
+  if (existing) {
+    existing.$['android:value'] = value;
+    return;
+  }
+  application['meta-data'].push({ $: { 'android:name': name, 'android:value': value } });
+}
+
+/**
+ * Writes the default channel's importance and sound as manifest metadata. Options left out are not
+ * written, so the SDK keeps its defaults (high importance, system sound).
+ * @param {Record<string, unknown>} application AndroidManifest application node
+ * @param {{ importance?: string, sound?: string }} options
+ */
+function ensureDefaultChannelMeta(application, { importance, sound } = {}) {
+  if (importance !== undefined && !DEFAULT_CHANNEL_IMPORTANCES.includes(importance)) {
+    throw new Error(
+      `ComRaid plugin: android.defaultChannelImportance must be one of ${DEFAULT_CHANNEL_IMPORTANCES.join(', ')} (got '${importance}')`,
+    );
+  }
+  if (importance !== undefined) {
+    setApplicationMeta(application, DEFAULT_CHANNEL_IMPORTANCE_META, importance);
+  }
+  if (sound !== undefined && String(sound).trim() !== '') {
+    setApplicationMeta(application, DEFAULT_CHANNEL_SOUND_META, String(sound).trim());
+  }
   return application;
 }
 
@@ -402,6 +438,9 @@ module.exports = {
   FCM_EVENT,
   FIREBASE_MESSAGING_DEPENDENCY,
   DEFAULT_NOTIFICATION_COLOR_META,
+  DEFAULT_CHANNEL_IMPORTANCE_META,
+  DEFAULT_CHANNEL_SOUND_META,
+  ensureDefaultChannelMeta,
   addFcmMessagingService,
   ensureBackgroundModes,
   ensureFirebaseMessagingDependency,
