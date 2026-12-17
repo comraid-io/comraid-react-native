@@ -88,7 +88,7 @@ test('Expo plugin documents local native path overrides for Android and iOS', as
 
 test('package scripts cover npm pack and publint dry runs', () => {
 	const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-	assert.equal(pkg.version, '0.3.0');
+	assert.equal(pkg.version, '0.3.1');
 	assert.match(pkg.scripts['pack:check'], /npm pack --dry-run/);
 	assert.match(pkg.scripts.publint, /publint/);
 	assert.equal(pkg.publishConfig?.access, 'public');
