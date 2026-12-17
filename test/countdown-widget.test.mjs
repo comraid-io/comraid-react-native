@@ -31,7 +31,7 @@ test('the widget Podfile target links the same ComRaid release as the extension,
 	assert.match(
 		once,
 		new RegExp(
-			`target '${CW_TARGET_NAME}' do\\n  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '${COMRAID_IOS_VERSION}'\\nend`,
+			`target '${CW_TARGET_NAME}' do\\n  use_frameworks! .*\\n  use_frameworks! .*\\n  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '${COMRAID_IOS_VERSION}'\\nend`,
 		),
 	);
 	assert.equal(addCountdownWidgetPodTarget(once), once);

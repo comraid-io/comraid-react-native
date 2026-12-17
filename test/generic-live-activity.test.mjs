@@ -231,3 +231,23 @@ test('the plugin module still loads', async () => {
 	const mod = await plugin();
 	assert.equal(typeof (mod.default ?? mod.withComRaid ?? mod), 'function');
 });
+
+test('both extension targets repeat the host use_frameworks! lines, or pod install fails for static frameworks', async () => {
+	const { addCountdownWidgetPodTarget } = await widget();
+	const { addNotificationServicePodTarget, USE_FRAMEWORKS_LINES } = await import(
+		pathToFileURL(path.join(root, 'plugin/build/notification-service-extension.js')).href
+	);
+
+	assert.match(USE_FRAMEWORKS_LINES, /use_frameworks! :linkage => podfile_properties\['ios\.useFrameworks'\]\.to_sym/);
+	assert.match(USE_FRAMEWORKS_LINES, /use_frameworks! :linkage => ENV\['USE_FRAMEWORKS'\]\.to_sym/);
+	// A Podfile with no podfile_properties must not raise: the guard is `defined?`.
+	assert.match(USE_FRAMEWORKS_LINES, /if defined\?\(podfile_properties\) && /);
+	for (const podfile of [
+		addCountdownWidgetPodTarget("target 'App' do\nend\n"),
+		addNotificationServicePodTarget("target 'App' do\nend\n"),
+	]) {
+		const block = podfile.slice(podfile.indexOf('# @generated begin'));
+		assert.ok(block.includes(USE_FRAMEWORKS_LINES), 'the extension target sets use_frameworks!');
+		assert.ok(block.indexOf(USE_FRAMEWORKS_LINES) < block.indexOf("pod 'ComRaid'"));
+	}
+});
