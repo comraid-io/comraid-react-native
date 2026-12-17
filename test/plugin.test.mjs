@@ -10,6 +10,9 @@ import {
 	MESSAGING_SERVICE,
 	FIREBASE_MESSAGING_DEPENDENCY,
 	DEFAULT_NOTIFICATION_COLOR_META,
+	DEFAULT_CHANNEL_IMPORTANCE_META,
+	DEFAULT_CHANNEL_SOUND_META,
+	ensureDefaultChannelMeta,
 } from '../plugin/build/android-ios-helpers.js';
 
 test('Expo helpers register ComraidMessagingService for FCM', () => {
@@ -229,4 +232,30 @@ test('Notification Service Extension registers once with EAS Build', async () =>
 			entitlements: {},
 		},
 	]);
+});
+
+const metaValue = (application, name) =>
+	application['meta-data'].find(item => item?.$?.['android:name'] === name)?.$?.['android:value'];
+
+test('Expo helpers write the default channel importance and sound meta', () => {
+	const application = { $: { 'android:name': '.MainApplication' } };
+	ensureDefaultChannelMeta(application, { importance: 'low', sound: 'chime' });
+	assert.equal(metaValue(application, DEFAULT_CHANNEL_IMPORTANCE_META), 'low');
+	assert.equal(metaValue(application, DEFAULT_CHANNEL_SOUND_META), 'chime');
+	ensureDefaultChannelMeta(application, { importance: 'min', sound: 'none' });
+	assert.equal(metaValue(application, DEFAULT_CHANNEL_IMPORTANCE_META), 'min');
+	assert.equal(metaValue(application, DEFAULT_CHANNEL_SOUND_META), 'none');
+	assert.equal(application['meta-data'].length, 2);
+});
+
+test('Expo helpers write no channel meta when no option is given', () => {
+	const application = { $: { 'android:name': '.MainApplication' } };
+	ensureDefaultChannelMeta(application, {});
+	assert.equal(application['meta-data'], undefined);
+});
+
+test('Expo helpers reject an unknown default channel importance', () => {
+	const application = { $: { 'android:name': '.MainApplication' } };
+	for (const importance of ['max', 'none', 'loud'])
+		assert.throws(() => ensureDefaultChannelMeta(application, { importance }), /defaultChannelImportance/);
 });

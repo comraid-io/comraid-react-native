@@ -137,6 +137,8 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     val channelName = defaultChannelName.ifBlank {
       metadata?.getString(META_CHANNEL_NAME) ?: "General"
     }
+    val channelImportance = metadata?.getString(META_CHANNEL_IMPORTANCE)?.takeIf { it.isNotBlank() } ?: "high"
+    val channelSound = metadata?.getString(META_CHANNEL_SOUND)?.takeIf { it.isNotBlank() } ?: "default"
     val iconName = smallIconResourceName.ifBlank {
       metadata?.getString(META_SMALL_ICON) ?: "ic_launcher"
     }
@@ -160,6 +162,8 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
         smallIconResourceId = icon,
         displayForegroundNotifications = displayForegroundNotifications,
         accentColor = color,
+        defaultChannelImportance = channelImportance,
+        defaultChannelSound = channelSound,
       ),
     )
     attachNativeListeners()
@@ -828,6 +832,8 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     const val NAME = NativeComraidSpec.NAME
     private const val META_CHANNEL_ID = "com.comraid.DEFAULT_CHANNEL_ID"
     private const val META_CHANNEL_NAME = "com.comraid.DEFAULT_CHANNEL_NAME"
+    private const val META_CHANNEL_IMPORTANCE = "com.comraid.DEFAULT_CHANNEL_IMPORTANCE"
+    private const val META_CHANNEL_SOUND = "com.comraid.DEFAULT_CHANNEL_SOUND"
     private const val META_SMALL_ICON = "com.comraid.SMALL_ICON_RESOURCE"
     private const val META_NOTIFICATION_COLOR = "com.comraid.DEFAULT_NOTIFICATION_COLOR"
     private const val PERMISSION_REQUEST_CODE = 43_117
