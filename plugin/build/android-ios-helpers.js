@@ -90,6 +90,17 @@ function ensureNotificationColorMeta(application, color) {
 }
 
 /**
+ * Apple's `aps-environment` entitlement takes `development` or `production`; the plugin option says
+ * `sandbox` for development. Returns undefined for anything else, so no entitlement is written.
+ * @param {string | undefined} apnsEnvironment
+ */
+function apsEnvironmentEntitlement(apnsEnvironment) {
+  if (apnsEnvironment === 'sandbox') return 'development';
+  if (apnsEnvironment === 'production') return 'production';
+  return undefined;
+}
+
+/**
  * Injects ComRaid APNs token + notification-delegate install into AppDelegate.
  * @param {string} contents
  * @param {'swift' | 'objc' | 'objcpp'} language
@@ -397,6 +408,7 @@ allprojects {
 }
 
 module.exports = {
+  apsEnvironmentEntitlement,
   MESSAGING_SERVICE,
   POST_NOTIFICATIONS,
   FCM_EVENT,

@@ -23,6 +23,7 @@ const {
   ensureFirebaseMessagingDependency,
   ensureMavenLocalRepository,
   ensureJitpackRepository,
+  apsEnvironmentEntitlement,
   ensureNotificationColorMeta,
   modifyAppDelegate,
 } = require('./android-ios-helpers');
@@ -163,11 +164,10 @@ function withComRaid(config, options = {}) {
     });
   }
 
-  if (ios.apnsEnvironment === 'sandbox' || ios.apnsEnvironment === 'production') {
+  if (apsEnvironmentEntitlement(ios.apnsEnvironment)) {
     config = withEntitlementsPlist(config, current => {
       // Apple's entitlement values are `development` / `production`; `sandbox` yields no token.
-      current.modResults['aps-environment'] =
-        ios.apnsEnvironment === 'sandbox' ? 'development' : 'production';
+      current.modResults['aps-environment'] = apsEnvironmentEntitlement(ios.apnsEnvironment);
       return current;
     });
   }
