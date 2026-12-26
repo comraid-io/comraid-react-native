@@ -6,6 +6,7 @@ import {
 	ensureFirebaseMessagingDependency,
 	ensureNotificationColorMeta,
 	modifyAppDelegate,
+	modifyMainActivity,
 	apsEnvironmentEntitlement,
 	POST_NOTIFICATIONS,
 	MESSAGING_SERVICE,
@@ -230,6 +231,32 @@ test('Notification Service Extension registers once with EAS Build', async () =>
 			entitlements: {},
 		},
 	]);
+});
+
+test('Expo plugin forwards MainActivity permission results to the Android SDK', () => {
+	const kotlin = `package com.example.app
+
+import com.facebook.react.ReactActivity
+
+class MainActivity : ReactActivity() {
+}
+`;
+	const once = modifyMainActivity(kotlin, 'kt');
+	assert.match(once, /import com\.comraid\.android\.ComRaid/);
+	assert.match(once, /ComRaid\.onRequestPermissionsResult\(requestCode, grantResults\)/);
+	assert.equal(modifyMainActivity(once, 'kt'), once);
+
+	const java = `package com.example.app;
+
+import com.facebook.react.ReactActivity;
+
+public class MainActivity extends ReactActivity {
+}
+`;
+	const javaOnce = modifyMainActivity(java, 'java');
+	assert.match(javaOnce, /import com\.comraid\.android\.ComRaid;/);
+	assert.match(javaOnce, /ComRaid\.onRequestPermissionsResult\(requestCode, grantResults\)/);
+	assert.equal(modifyMainActivity(javaOnce, 'java'), javaOnce);
 });
 
 test('the aps-environment entitlement uses Apple values, never "sandbox"', () => {
