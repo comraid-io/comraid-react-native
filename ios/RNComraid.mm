@@ -54,6 +54,24 @@ static NSDictionary *RNComraidData(NSString *json, NSError **error)
   return value;
 }
 
+static NSArray *RNComraidActions(NSString *json, NSError **error)
+{
+  if (json.length == 0) {
+    return @[];
+  }
+  NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
+  id value = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
+  if (![value isKindOfClass:[NSArray class]]) {
+    if (error && !*error) {
+      *error = [NSError errorWithDomain:@"Comraid"
+                                   code:2002
+                               userInfo:@{NSLocalizedDescriptionKey: @"Notification actions must encode a JSON array"}];
+    }
+    return nil;
+  }
+  return value;
+}
+
 static void RNComraidReject(NSError *error, RCTPromiseRejectBlock reject)
 {
   NSString *code = error.domain.length > 0 ? error.domain : @"COMRAID_ERROR";
@@ -391,6 +409,38 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
   }];
 }
 
+- (void)presentLocalNotification:(NSString *)id
+                           title:(NSString *)title
+                            body:(NSString *)body
+                        dataJson:(NSString *)dataJson
+                          pinned:(BOOL)pinned
+                pinnedDurationMs:(double)pinnedDurationMs
+                     actionsJson:(NSString *)actionsJson
+                           sound:(NSString *)sound
+                androidChannelId:(NSString *)androidChannelId
+                         resolve:(RCTPromiseResolveBlock)resolve
+                          reject:(RCTPromiseRejectBlock)reject
+{
+  (void)pinned;
+  (void)pinnedDurationMs;
+  (void)androidChannelId;
+  NSError *parseError = nil;
+  NSDictionary *userInfo = RNComraidData(dataJson, &parseError);
+  NSArray *actions = RNComraidActions(actionsJson, &parseError);
+  if (parseError) {
+    RNComraidReject(parseError, reject);
+    return;
+  }
+  NSString *soundName = sound.length > 0 ? sound : nil;
+  [RNComraidBridge() presentLocalNotificationWithId:id
+                                             title:title
+                                              body:body
+                                          userInfo:userInfo
+                                           actions:actions
+                                             sound:soundName
+                                        completion:RNComraidVoidCompletion(resolve, reject)];
+}
+
 - (void)schedule:(NSString *)id
            title:(NSString *)title
             body:(NSString *)body
@@ -400,15 +450,21 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
         dataJson:(NSString *)dataJson
           pinned:(BOOL)pinned
 pinnedDurationMs:(double)pinnedDurationMs
+     actionsJson:(NSString *)actionsJson
+           sound:(NSString *)sound
+androidChannelId:(NSString *)androidChannelId
          resolve:(RCTPromiseResolveBlock)resolve
           reject:(RCTPromiseRejectBlock)reject
 {
+  (void)androidChannelId;
   NSError *parseError = nil;
   NSDictionary *userInfo = RNComraidData(dataJson, &parseError);
+  NSArray *actions = RNComraidActions(actionsJson, &parseError);
   if (parseError) {
     RNComraidReject(parseError, reject);
     return;
   }
+  NSString *soundName = sound.length > 0 ? sound : nil;
   [RNComraidBridge() scheduleWithId:id
                                    title:title
                                     body:body
@@ -418,6 +474,8 @@ pinnedDurationMs:(double)pinnedDurationMs
                                 userInfo:userInfo
                                   pinned:pinned
                     pinnedDurationMillis:pinnedDurationMs
+                                 actions:actions
+                                   sound:soundName
                               completion:^(NSDictionary *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);

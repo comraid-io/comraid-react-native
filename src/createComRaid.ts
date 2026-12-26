@@ -46,6 +46,12 @@ export interface NotificationContent {
 	pinned?: boolean;
 	/** How long a `pinned` notification stays once shown. Default 8 hours, at most 24 hours. */
 	pinnedDurationMs?: number;
+	/** Up to 3 action buttons (`id`, `text`, optional host drawable `icon`). */
+	actions?: ReadonlyArray<RemoteMessageAction>;
+	/** Sound name. Omitted uses the SDK default. On Android 8+ the channel sound still applies. */
+	sound?: string;
+	/** Android notification channel. Omitted uses the SDK's configured default channel. */
+	androidChannelId?: string;
 }
 
 export interface ScheduleOptions {
@@ -409,6 +415,22 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 	function validateNotification(notification: NotificationContent) {
 		if (!notification.id.trim()) throw new TypeError('notification.id must not be empty');
 		if (!notification.title.trim()) throw new TypeError('notification.title must not be empty');
+		if (!notification.body.trim()) throw new TypeError('notification.body must not be empty');
+		const actions = notification.actions;
+		if (actions == null) return;
+		if (!Array.isArray(actions)) throw new TypeError('notification.actions must be an array');
+		if (actions.length > 3) {
+			throw new TypeError('A Local notification can have at most 3 actions');
+		}
+		const seen = new Set<string>();
+		for (const action of actions) {
+			const id = typeof action?.id === 'string' ? action.id.trim() : '';
+			const text = typeof action?.text === 'string' ? action.text.trim() : '';
+			if (!id) throw new TypeError('Action id must not be empty');
+			if (!text) throw new TypeError('Action text must not be empty');
+			if (seen.has(id)) throw new TypeError('Action ids must be unique');
+			seen.add(id);
+		}
 	}
 
 	/** Native pinned arguments. A duration of 0 means the native default (8 hours). */
@@ -433,6 +455,20 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 			throw new TypeError('notification.data must be an object containing only string values');
 		}
 		return JSON.stringify(data ?? {});
+	}
+
+	function actionsJson(actions: NotificationContent['actions']) {
+		return JSON.stringify(
+			(actions ?? []).map(action => {
+				const item: RemoteMessageAction = { id: action.id, text: action.text };
+				if (typeof action.icon === 'string' && action.icon !== '') item.icon = action.icon;
+				return item;
+			}),
+		);
+	}
+
+	function optionalField(value: string | undefined) {
+		return typeof value === 'string' ? value : '';
 	}
 
 	function result(value: {
@@ -874,6 +910,20 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 			await native().presentNotification(JSON.stringify(message));
 		},
 
+		async presentLocalNotification(notification: NotificationContent): Promise<void> {
+			validateNotification(notification);
+			await native().presentLocalNotification(
+				notification.id,
+				notification.title,
+				notification.body,
+				dataJson(notification.data),
+				...pinnedArgs(notification),
+				actionsJson(notification.actions),
+				optionalField(notification.sound),
+				optionalField(notification.androidChannelId),
+			);
+		},
+
 		async schedule(options: ScheduleOptions): Promise<ScheduleResult> {
 			validateNotification(options.notification);
 			const triggerAtMillis =
@@ -891,6 +941,9 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 					options.fallbackPolicy ?? 'fail',
 					dataJson(options.notification.data),
 					...pinnedArgs(options.notification),
+					actionsJson(options.notification.actions),
+					optionalField(options.notification.sound),
+					optionalField(options.notification.androidChannelId),
 				),
 			);
 		},

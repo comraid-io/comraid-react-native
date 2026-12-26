@@ -407,13 +407,25 @@ End a Live activity from the app. It disappears at once and ComRaid is told it e
 
 Local notifications only — not server **Message** / **Campaign** sends. Prefer ComRaid schedule APIs over Expo `Notifications.scheduleNotificationAsync` when using this package.
 
+#### `presentLocalNotification(notification: NotificationContent): Promise<void>`
+
+Shows a Local notification immediately. Reusing an `id` replaces the shown notification for that `id` and cancels any pending schedule with the same `id`. `cancel(id)` removes it. Body and action taps arrive through `onNotificationOpenedApp` / `getInitialNotification` with `actionId` and without a remote Delivery ACK.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs`, `actions`, `sound`, `androidChannelId` |
+
+**Returns:** `Promise<void>`
+
+Blank `id`, `title` or `body` is rejected. `actions` may contain at most 3 items; every action needs a non-empty unique `id` and non-empty `text`. `sound` and `androidChannelId` fall back to the SDK defaults when omitted. `androidChannelId` is Android-only.
+
 #### `schedule(options: ScheduleOptions): Promise<ScheduleResult>`
 
 Schedules a local notification at a future trigger time.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs` (see [Countdown and pinned](#countdown-and-pinned-notifications)) |
+| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs`, `actions`, `sound`, `androidChannelId` (see [Countdown and pinned](#countdown-and-pinned-notifications)) |
 | `options.triggerAt` | `Date \| number` | yes | Future `Date` or Unix time in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` when exact is unavailable |
@@ -489,6 +501,15 @@ Lists pending local schedules.
 **Returns:** `Promise<PendingSchedule[]>` — each entry has `notification` (`id`, `title`, `body`) and `triggerAt`
 
 ```ts
+await ComRaid.presentLocalNotification({
+  id: 'quiz',
+  title: 'Play now',
+  body: 'Your quiz is ready.',
+  data: { screen: 'quiz' },
+  actions: [{ id: 'START_QUIZ', text: 'Start Quiz' }],
+  androidChannelId: 'comraid-example',
+});
+
 const scheduled = await ComRaid.schedule({
   notification: {
     id: 'reminder-1',
@@ -576,7 +597,7 @@ Exported from `@comraid/react-native` (see `src/index.ts`):
 | `ContactAttributes` | Contact Attribute map (`string \| number \| boolean \| null`) |
 | `RemoteMessage` | Receive / present Notification event (see below) |
 | `RemoteMessageAction` | Action button on a `RemoteMessage` (`id`, `text`, optional `icon`) |
-| `NotificationContent` | Local notification payload (`data` values must be strings) |
+| `NotificationContent` | Local notification payload (`data` values must be strings; optional `actions`, `sound`, `androidChannelId`) |
 | `ScheduleOptions` / `TimerOptions` | `schedule` / `startTimer` input |
 | `ScheduleResult` / `PendingSchedule` | Schedule outputs |
 | `Timer` / `TimerState` | Timer pause/resume/list outputs |
