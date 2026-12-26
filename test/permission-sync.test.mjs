@@ -122,15 +122,20 @@ test('iOS permission prompt still goes through the native SDK that syncs permiss
 	assert.doesNotMatch(permissionFn[0], /authorization_status/);
 });
 
-test('Android permission prompt goes through the native SDK that syncs permission', () => {
+test('Android permission prompt stays permission-only and reports through the native SDK', () => {
 	const prompt = kotlin.match(/private fun promptWhenActivityIsReady\(\) \{[\s\S]*?\n  \}/);
 	assert.ok(prompt, 'promptWhenActivityIsReady body not found');
-	assert.match(prompt[0], /ComRaid\.requestPermission\(/);
-	assert.doesNotMatch(prompt[0], /activity\.requestPermissions\(/);
+	assert.match(prompt[0], /permissionAware\.requestPermissions\(/);
+	assert.match(prompt[0], /PERMISSION_REQUEST_CODE/);
+	assert.doesNotMatch(prompt[0], /ComRaid\.requestPermission\(/);
+	assert.doesNotMatch(kotlin, /attachPermissionResultListener/);
 
 	const result = kotlin.match(/override fun onRequestPermissionsResult\([\s\S]*?\n  \}/);
 	assert.ok(result, 'onRequestPermissionsResult body not found');
-	assert.match(result[0], /ComRaid\.onRequestPermissionsResult\(/);
+	assert.match(result[0], /PERMISSION_REQUEST_CODE/);
+	assert.match(result[0], /ComRaid\.reportNotificationPermission\(/);
+	assert.doesNotMatch(result[0], /ComRaid\.requestPermission\(/);
+	assert.doesNotMatch(result[0], /ComRaid\.register/);
 	assert.doesNotMatch(kotlin, /authorization_status/);
 	assert.doesNotMatch(kotlin, /HttpURLConnection|OkHttp|MobileApiClient/);
 });

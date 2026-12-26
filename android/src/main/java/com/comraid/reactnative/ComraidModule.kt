@@ -28,7 +28,6 @@ import com.comraid.android.models.FallbackPolicy
 import com.comraid.android.models.InAppButton
 import com.comraid.android.models.InAppMessage
 import com.comraid.android.models.SchedulePrecision
-import com.facebook.react.ReactActivity
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.LifecycleEventListener
@@ -227,27 +226,18 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
   /** Shows the system prompt as soon as a permission-capable Activity is on screen. */
   private fun promptWhenActivityIsReady() {
     val permissionAware = reactContext.getCurrentActivity() as? PermissionAwareActivity ?: return
-    val activity = permissionAware as? Activity ?: return
     synchronized(permissionLock) {
       if (promptShown || permissionPromises.isEmpty()) return
       promptShown = true
     }
     mainHandler.removeCallbacks(activityWaitTimeout)
     markPermissionRequested()
-    try {
-      // Native requestPermission records the prompt, reports grant/deny, and needs the Activity result.
-      attachPermissionResultListener(activity)
-      ComRaid.requestPermission(activity) {
-        resolvePermissionWaiters(osNotificationsGranted())
-      }
-    } catch (_: Throwable) {
-      // initialize() has not configured the native SDK yet: keep the OS prompt permission-only.
-      permissionAware.requestPermissions(
-        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-        PERMISSION_REQUEST_CODE,
-        this,
-      )
-    }
+    // Permission-only prompt: React Native already delivers this request code to the module.
+    permissionAware.requestPermissions(
+      arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+      PERMISSION_REQUEST_CODE,
+      this,
+    )
   }
 
   private fun rejectWaitingForActivity() {
@@ -490,46 +480,18 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     permissions: Array<String>,
     grantResults: IntArray,
   ): Boolean {
-    // Native prompt completion reports the current OS permission fields.
-    ComRaid.onRequestPermissionsResult(requestCode, grantResults)
-    if (requestCode != PERMISSION_REQUEST_CODE && permissionPromises.isEmpty()) return false
+    if (requestCode != PERMISSION_REQUEST_CODE) return false
     val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED &&
       NotificationManagerCompat.from(reactContext).areNotificationsEnabled()
-    // Permission-only JS result: SubscribeBanner / runSubscribeFlow call register once after this resolves.
-    resolvePermissionWaiters(granted)
-    return true
-  }
-
-  private fun resolvePermissionWaiters(granted: Boolean) {
     val waiting = synchronized(permissionLock) {
       promptShown = false
       permissionPromises.toList().also { permissionPromises.clear() }
     }
+    // Permission-only JS result: SubscribeBanner / runSubscribeFlow call register once after this resolves.
     waiting.forEach { it.resolve(granted) }
-  }
-
-  private fun osNotificationsGranted(): Boolean {
-    val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-      ContextCompat.checkSelfPermission(reactContext, Manifest.permission.POST_NOTIFICATIONS) ==
-      PackageManager.PERMISSION_GRANTED
-    return permissionGranted && NotificationManagerCompat.from(reactContext).areNotificationsEnabled()
-  }
-
-  /**
-   * Native [ComRaid.requestPermission] starts the OS prompt through [Activity.requestPermissions],
-   * which does not register a React Native [PermissionListener]. Attach this module so the result
-   * still reaches [ComRaid.onRequestPermissionsResult] without a MainActivity change.
-   */
-  private fun attachPermissionResultListener(activity: Activity) {
-    val reactActivity = activity as? ReactActivity ?: return
-    runCatching {
-      val delegateField = ReactActivity::class.java.getDeclaredField("mDelegate")
-      delegateField.isAccessible = true
-      val delegate = delegateField.get(reactActivity) ?: return
-      val listenerField = delegate.javaClass.getDeclaredField("mPermissionListener")
-      listenerField.isAccessible = true
-      listenerField.set(delegate, this)
-    }
+    // Native SDK reports grant/deny on an existing Subscription without registering a new one.
+    runCatching { ComRaid.reportNotificationPermission() }
+    return true
   }
 
   private fun prefs() =

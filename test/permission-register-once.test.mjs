@@ -39,6 +39,7 @@ test('Android requestNotificationPermission never calls ComRaid.register', () =>
 	assert.ok(permissionStart >= 0 && registerStart > permissionStart);
 	const permissionFn = source.slice(permissionStart, registerStart);
 	assert.doesNotMatch(permissionFn, /ComRaid\.register/);
+	assert.doesNotMatch(permissionFn, /ComRaid\.requestPermission/);
 
 	const resultStart = source.indexOf('override fun onRequestPermissionsResult(');
 	const scheduleStart = source.indexOf('override fun schedule(');
