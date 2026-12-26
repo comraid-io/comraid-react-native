@@ -101,6 +101,70 @@ function apsEnvironmentEntitlement(apnsEnvironment) {
 }
 
 /**
+ * Forwards Activity permission results to the Android SDK so prompt completion can sync
+ * OS notification permission. Idempotent.
+ * @param {string} contents
+ * @param {'java' | 'kt'} language
+ */
+function modifyMainActivity(contents, language) {
+  if (contents.includes('ComRaid.onRequestPermissionsResult')) {
+    return contents;
+  }
+  if (language === 'kt') {
+    return modifyKotlinMainActivity(contents);
+  }
+  if (language === 'java') {
+    return modifyJavaMainActivity(contents);
+  }
+  return contents;
+}
+
+function modifyKotlinMainActivity(src) {
+  let next = src;
+  if (!next.includes('import com.comraid.android.ComRaid')) {
+    next = next.replace(/^(package .*\n)/m, `$1\nimport com.comraid.android.ComRaid\n`);
+    if (!next.includes('import com.comraid.android.ComRaid')) {
+      next = `import com.comraid.android.ComRaid\n${next}`;
+    }
+  }
+  const method = `
+  override fun onRequestPermissionsResult(
+    requestCode: Int,
+    permissions: Array<String>,
+    grantResults: IntArray,
+  ) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    ComRaid.onRequestPermissionsResult(requestCode, grantResults)
+  }
+`;
+  if (next.includes('class MainActivity')) {
+    return next.replace(/class MainActivity[\s\S]*\{/, match => `${match}\n${method}`);
+  }
+  return next;
+}
+
+function modifyJavaMainActivity(src) {
+  let next = src;
+  if (!next.includes('import com.comraid.android.ComRaid;')) {
+    next = next.replace(/^(package .*;\n)/m, `$1\nimport com.comraid.android.ComRaid;\n`);
+    if (!next.includes('import com.comraid.android.ComRaid;')) {
+      next = `import com.comraid.android.ComRaid;\n${next}`;
+    }
+  }
+  const method = `
+  @Override
+  public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    ComRaid.onRequestPermissionsResult(requestCode, grantResults);
+  }
+`;
+  if (next.includes('class MainActivity')) {
+    return next.replace(/class MainActivity[\s\S]*\{/, match => `${match}\n${method}`);
+  }
+  return next;
+}
+
+/**
  * Injects ComRaid APNs token + notification-delegate install into AppDelegate.
  * @param {string} contents
  * @param {'swift' | 'objc' | 'objcpp'} language
@@ -421,4 +485,5 @@ module.exports = {
   ensureMavenLocalRepository,
   ensureJitpackRepository,
   modifyAppDelegate,
+  modifyMainActivity,
 };

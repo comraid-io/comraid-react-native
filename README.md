@@ -120,13 +120,17 @@ await ComRaid.initialize({
 
 #### `getCapabilities(): Promise<Capabilities>`
 
-Reads platform notification / exact-alarm capability from the native SDK.
+Reads platform notification / exact-alarm capability from the native SDK. This is a local read; it does not send permission to ComRaid.
 
 **Returns:** `Promise<Capabilities>` — `platform`, `notificationsEnabled`, `authorizationStatus` (`authorized` / `denied` / Android `notDetermined` before the first prompt), `exactAlarmsAvailable`
 
+#### Automatic permission sync (native)
+
+Android and iOS SDKs automatically report OS notification permission (`authorization_status`, `notifications_enabled`) on `register`, after the permission prompt completes, and on app foreground when the OS state changed since the last synced value. React Native inherits that through the native modules — there is no JS HTTP client and no JS `session` method. Local `getCapabilities()` stays available for in-app UI.
+
 #### `requestNotificationPermission(): Promise<boolean>`
 
-Requests OS notification permission only — it does not register a Subscription. Call `register()` after a grant (SubscribeBanner / the subscribe flow already do this once). On iOS, ensure the APNs token is forwarded natively first (Expo config plugin does this after prebuild).
+Requests OS notification permission only — it does not register a Subscription. Call `register()` after a grant (SubscribeBanner / the subscribe flow already do this once). On iOS, ensure the APNs token is forwarded natively first (Expo config plugin does this after prebuild). Prompt completion is reported by the native SDKs.
 
 Safe to call at app start. On Android, if no screen is showing yet (a cold start), the call waits for one and then shows the prompt, instead of failing. If none appears within 10 seconds it rejects with `NO_ACTIVITY`. Calling it again while the prompt is open does not fail: every caller gets the same answer. You do not need your own retry loop.
 
@@ -176,8 +180,9 @@ await ComRaid.logout();
 
 Android and iOS SDKs auto-collect app/SDK version, OS, model, locale, language, timezone
 and country on `register` and eligible foregrounds, and POST `/session` with a ~30 minute
-background debounce. React Native inherits that behavior through the native modules —
-there is no JS `session` method.
+background debounce. They also sync OS notification permission on register, prompt
+completion, and foreground change. React Native inherits that behavior through the native
+modules — there is no JS `session` method.
 
 #### `setDeviceProperties(properties: DeviceProperties): Promise<void>`
 
@@ -759,6 +764,19 @@ Both releases include Live activities and Countdown and Pinned notifications.
   ```
 
 - **Apps that use `dependencyResolutionManagement` with `FAIL_ON_PROJECT_REPOS`:** declare the same repository in `settings.gradle` instead.
+
+Bare Android apps should also forward permission results so the native SDK can sync permission after the prompt. The Expo plugin adds this override. In `MainActivity`:
+
+```kotlin
+override fun onRequestPermissionsResult(
+  requestCode: Int,
+  permissions: Array<String>,
+  grantResults: IntArray,
+) {
+  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+  ComRaid.onRequestPermissionsResult(requestCode, grantResults)
+}
+```
 
 ### iOS: Swift Package Manager
 

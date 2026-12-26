@@ -225,14 +225,15 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
 
   /** Shows the system prompt as soon as a permission-capable Activity is on screen. */
   private fun promptWhenActivityIsReady() {
-    val activity = reactContext.getCurrentActivity() as? PermissionAwareActivity ?: return
+    val permissionAware = reactContext.getCurrentActivity() as? PermissionAwareActivity ?: return
     synchronized(permissionLock) {
       if (promptShown || permissionPromises.isEmpty()) return
       promptShown = true
     }
     mainHandler.removeCallbacks(activityWaitTimeout)
     markPermissionRequested()
-    activity.requestPermissions(
+    // Permission-only prompt: React Native already delivers this request code to the module.
+    permissionAware.requestPermissions(
       arrayOf(Manifest.permission.POST_NOTIFICATIONS),
       PERMISSION_REQUEST_CODE,
       this,
@@ -486,8 +487,10 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
       promptShown = false
       permissionPromises.toList().also { permissionPromises.clear() }
     }
-    // Permission-only: SubscribeBanner / runSubscribeFlow call register once after this resolves.
+    // Permission-only JS result: SubscribeBanner / runSubscribeFlow call register once after this resolves.
     waiting.forEach { it.resolve(granted) }
+    // Native SDK reports grant/deny on an existing Subscription without registering a new one.
+    runCatching { ComRaid.reportNotificationPermission() }
     return true
   }
 
