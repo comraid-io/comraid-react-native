@@ -61,7 +61,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "peerDependencies": {
-    "@expo/config-plugins": ">=9.0.0 <58.0.0",
+    "@expo/config-plugins": ">=9.0.0 <59.0.0",
     "react": "*",
     "react-native": ">=0.79"
   },

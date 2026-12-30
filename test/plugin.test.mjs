@@ -6,6 +6,7 @@ import {
 	ensureFirebaseMessagingDependency,
 	ensureNotificationColorMeta,
 	modifyAppDelegate,
+	apsEnvironmentEntitlement,
 	POST_NOTIFICATIONS,
 	MESSAGING_SERVICE,
 	FIREBASE_MESSAGING_DEPENDENCY,
@@ -258,4 +259,11 @@ test('Expo helpers reject an unknown default channel importance', () => {
 	const application = { $: { 'android:name': '.MainApplication' } };
 	for (const importance of ['max', 'none', 'loud'])
 		assert.throws(() => ensureDefaultChannelMeta(application, { importance }), /defaultChannelImportance/);
+});
+
+test('the aps-environment entitlement uses Apple values, never "sandbox"', () => {
+	assert.equal(apsEnvironmentEntitlement('sandbox'), 'development');
+	assert.equal(apsEnvironmentEntitlement('production'), 'production');
+	assert.equal(apsEnvironmentEntitlement(undefined), undefined);
+	assert.equal(apsEnvironmentEntitlement('staging'), undefined);
 });
