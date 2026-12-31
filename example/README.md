@@ -76,12 +76,24 @@ The ids are made up, so the server will not accept their ACKs.
 
 `setBackgroundMessageHandler` is registered in [`index.ts`](./index.ts) before the root component mounts.
 
+## Image and sound
+
+`plugins/with-chime.js` bundles `assets/sounds/chime.wav` into both apps. Run `npx expo prebuild --clean` after adding it.
+**presentNotification (image + chime)** shows a picture on both platforms and plays the chime on iOS.
+
+To hear it on a push:
+
+- **iOS:** set the Notification's **Sound** to `chime.wav`.
+- **Android 8 and later:** create a Category with the custom sound `chime` and send in that Category. A sound set on the
+  Notification itself is ignored.
+
 ## Layout
 
 | Path | Role |
 |------|------|
 | `App.tsx` | Method playground + event log |
 | `index.ts` | Background message handler + root register |
+| `plugins/with-chime.js` | Bundles the test sound |
 | `app.config.ts` | Expo config + `@comraid/react-native` plugin |
 | `src/config.ts` | `EXPO_PUBLIC_*` loader |
 | `.env.example` | Required env vars |

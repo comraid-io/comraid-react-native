@@ -298,6 +298,23 @@ export default function App() {
 							)
 						}
 					/>
+					<Row
+						label="presentNotification (image + chime)"
+						disabled={busy}
+						onPress={() =>
+							run('presentNotification', () =>
+								ComRaid.presentNotification({
+									messageId: 'local-chime',
+									title: 'Image and chime',
+									body: 'Expand to see the picture',
+									data: {},
+									imageUrl: 'https://comraid.io/og.png',
+									// iOS and Android 7 or older. Android 8+ plays the channel's sound.
+									sound: 'chime.wav',
+								}),
+							)
+						}
+					/>
 					{lastMessage ? (
 						<Text style={styles.muted}>
 							last presentation: imageUrl={lastMessage.imageUrl ?? '—'} subtitle=
