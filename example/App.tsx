@@ -20,6 +20,19 @@ type ReadyState = 'booting' | 'ready' | 'config-error';
 
 const PINNED_ID = 'pinned-example';
 
+/** The same content for "now" and "later". The tap arrives in onNotificationOpenedApp with its actionId. */
+const QUIZ = {
+	id: 'buttons-example',
+	title: 'Daily quiz',
+	body: 'Ten questions are waiting',
+	data: { quiz_id: '42' },
+	androidChannelId: 'comraid-example',
+	actions: [
+		{ id: 'start_quiz', text: 'Start quiz' },
+		{ id: 'later', text: 'Later' },
+	],
+};
+
 export default function App() {
 	const [ready, setReady] = useState<ReadyState>('booting');
 	const [configError, setConfigError] = useState<string | null>(null);
@@ -340,7 +353,28 @@ export default function App() {
 					) : null}
 				</Section>
 
-				<Section title="5. Local schedule / timer">
+				<Section title="5. Local notifications / timer">
+					<Row
+						label="presentLocalNotification (buttons)"
+						disabled={busy}
+						onPress={() =>
+							run('presentLocalNotification', () => ComRaid.presentLocalNotification(QUIZ))
+						}
+					/>
+					<Row
+						label="schedule with buttons (+10s)"
+						disabled={busy}
+						onPress={() =>
+							run('schedule with buttons', () =>
+								ComRaid.schedule({ notification: QUIZ, triggerAt: Date.now() + 10_000 }),
+							)
+						}
+					/>
+					<Row
+						label="remove (cancel)"
+						disabled={busy}
+						onPress={() => run('cancel buttons', () => ComRaid.cancel(QUIZ.id))}
+					/>
 					<Row
 						label="schedule (+60s)"
 						disabled={busy}
