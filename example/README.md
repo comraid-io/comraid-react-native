@@ -74,6 +74,9 @@ The ids are made up, so the server will not accept their ACKs.
 5. Send a Message from the dashboard or `@comraid/node` to that External user ID
 6. Watch **onMessage** / **onNotificationOpenedApp** / background logs
 
+The native SDKs report the notification permission to ComRaid on **register**, after **requestNotificationPermission**, and
+when the app comes back to the front after a change in Settings. The Dashboard shows it on the Contact's Endpoint.
+
 `setBackgroundMessageHandler` is registered in [`index.ts`](./index.ts) before the root component mounts.
 
 ## Layout
