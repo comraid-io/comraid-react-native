@@ -259,6 +259,55 @@ public class MainActivity extends ReactActivity {
 	assert.equal(modifyMainActivity(javaOnce, 'java'), javaOnce);
 });
 
+test('MainActivity edit goes at class level when methods have nested blocks', () => {
+	const kotlin = `package com.example.app
+
+import android.os.Bundle
+import com.facebook.react.ReactActivity
+
+class MainActivity : ReactActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(null)
+  }
+
+  override fun invokeDefaultOnBackPressed() {
+    if (!moveTaskToBack(false)) {
+      super.invokeDefaultOnBackPressed()
+    }
+  }
+}
+`;
+	const java = `package com.example.app;
+
+public class MainActivity extends ReactActivity {
+  @Override
+  public void invokeDefaultOnBackPressed() {
+    if (!moveTaskToBack(false)) {
+      super.invokeDefaultOnBackPressed();
+    }
+  }
+}
+`;
+	for (const [source, language] of [[kotlin, 'kt'], [java, 'java']]) {
+		const out = modifyMainActivity(source, language);
+		const before = out.slice(0, out.indexOf('onRequestPermissionsResult'));
+		const depth = before.split('{').length - before.split('}').length;
+		assert.equal(depth, 1, `${language}: the override must sit directly in the class`);
+	}
+});
+
+test('MainActivity that already handles permission results is left alone', () => {
+	const kotlin = `package com.example.app
+
+class MainActivity : ReactActivity() {
+  override fun onRequestPermissionsResult(code: Int, names: Array<String>, results: IntArray) {
+    super.onRequestPermissionsResult(code, names, results)
+  }
+}
+`;
+	assert.equal(modifyMainActivity(kotlin, 'kt'), kotlin);
+});
+
 test('the aps-environment entitlement uses Apple values, never "sandbox"', () => {
 	assert.equal(apsEnvironmentEntitlement('sandbox'), 'development');
 	assert.equal(apsEnvironmentEntitlement('production'), 'production');

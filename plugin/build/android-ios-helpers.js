@@ -107,7 +107,8 @@ function apsEnvironmentEntitlement(apnsEnvironment) {
  * @param {'java' | 'kt'} language
  */
 function modifyMainActivity(contents, language) {
-  if (contents.includes('ComRaid.onRequestPermissionsResult')) {
+  // An app with its own override keeps it: a second one would not compile.
+  if (contents.includes('onRequestPermissionsResult')) {
     return contents;
   }
   if (language === 'kt') {
@@ -138,7 +139,7 @@ function modifyKotlinMainActivity(src) {
   }
 `;
   if (next.includes('class MainActivity')) {
-    return next.replace(/class MainActivity[\s\S]*\{/, match => `${match}\n${method}`);
+    return next.replace(/class MainActivity[^{]*\{/, match => `${match}\n${method}`);
   }
   return next;
 }
@@ -159,7 +160,7 @@ function modifyJavaMainActivity(src) {
   }
 `;
   if (next.includes('class MainActivity')) {
-    return next.replace(/class MainActivity[\s\S]*\{/, match => `${match}\n${method}`);
+    return next.replace(/class MainActivity[^{]*\{/, match => `${match}\n${method}`);
   }
   return next;
 }
