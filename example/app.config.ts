@@ -64,6 +64,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 				android: {
 					defaultChannelId: 'comraid-example',
 					defaultChannelName: 'ComRaid Example',
+					// Importance is fixed once Android creates the channel: reinstall the app after changing it.
+					defaultChannelImportance: 'high',
+					defaultChannelSound: 'default',
 					smallIconResourceName: 'ic_launcher',
 					...(googleServicesFile ? { googleServicesFile } : {}),
 				},

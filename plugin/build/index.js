@@ -23,6 +23,7 @@ const {
   ensureFirebaseMessagingDependency,
   ensureMavenLocalRepository,
   ensureJitpackRepository,
+  ensureDefaultChannelMeta,
   apsEnvironmentEntitlement,
   ensureNotificationColorMeta,
   modifyAppDelegate,
@@ -130,6 +131,10 @@ function withComRaid(config, options = {}) {
       'com.comraid.DEFAULT_CHANNEL_NAME',
       android.defaultChannelName ?? 'General',
     );
+    ensureDefaultChannelMeta(application, {
+      importance: android.defaultChannelImportance,
+      sound: android.defaultChannelSound,
+    });
     AndroidConfig.Manifest.addMetaDataItemToMainApplication(
       application,
       'com.comraid.SMALL_ICON_RESOURCE',
