@@ -78,6 +78,9 @@ The ids are made up, so the server will not accept their ACKs.
 
 Under **Push while the app is open**, choose what the `onMessage` handler does (show it, own popup, Local notification, ignore, or no handler) and the value of `displayForegroundNotifications`, then send a push with the app open.
 
+The native SDKs report the notification permission to ComRaid on **register**, after **requestNotificationPermission**, and
+when the app comes back to the front after a change in Settings. The Dashboard shows it on the Contact's Endpoint.
+
 `setBackgroundMessageHandler` is registered in [`index.ts`](./index.ts) before the root component mounts.
 
 ## Image and sound

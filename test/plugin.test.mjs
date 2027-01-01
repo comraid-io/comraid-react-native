@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -260,6 +261,13 @@ test('Notification Service Extension registers once with EAS Build', async () =>
 			entitlements: {},
 		},
 	]);
+});
+
+// The app module cannot see the Android SDK's classes (the library declares it with `implementation`),
+// and the bridge reports the result of its own prompt, so nothing may be added to MainActivity.
+test('Expo plugin leaves MainActivity alone', () => {
+	const plugin = fs.readFileSync(new URL('../plugin/build/index.js', import.meta.url), 'utf8');
+	assert.doesNotMatch(plugin, /MainActivity\(|onRequestPermissionsResult/);
 });
 
 test('the aps-environment entitlement uses Apple values, never "sandbox"', () => {
