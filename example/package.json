@@ -12,15 +12,15 @@
   },
   "dependencies": {
     "@comraid/react-native": "file:..",
-    "expo": "~57.0.31",
-    "expo-build-properties": "~57.0.22",
-    "expo-dev-client": "~57.0.20",
-    "expo-status-bar": "~57.0.1",
-    "react": "19.2.3",
-    "react-native": "0.86.3"
+    "expo": "~58.1.5",
+    "expo-build-properties": "~58.0.12",
+    "expo-dev-client": "~58.0.23",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
   },
   "devDependencies": {
-    "@types/react": "~19.2.2",
+    "@types/react": "~19.3.0",
     "typescript": "~6.0.3"
   }
 }

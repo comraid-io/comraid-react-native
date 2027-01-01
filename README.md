@@ -9,8 +9,9 @@ Canonical docs: [docs.comraid.io/sdks/react-native](https://docs.comraid.io/sdks
 ## Requirements
 
 - React Native New Architecture with Codegen
-- React Native 0.79 or newer; verified with React Native 0.86.3
+- React Native 0.79 or newer; verified with React Native 0.88.2
 - iOS 15 or newer
+- **Xcode 27:** use Expo SDK 58 or newer. iOS 27 closes an app built with Xcode 27 at launch unless it uses the scene life cycle, and the Expo SDK 57 template does not. This comes from iOS, not from this package
 - Android API 24 or newer
 - Android needs Firebase (`google-services.json`); iOS needs an APNs key/cert in your Apple developer account. Expo apps: the config plugin wires Gradle / AppDelegate for the happy path (see below)
 - Expo development or production builds for Expo apps; Expo Go cannot load this native module
@@ -796,7 +797,7 @@ Bare React Native without the Expo plugin: add the Podfile lines yourself after 
 
 ## Example app
 
-See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playground that exercises the public methods (initialize, permission, register, login, Properties/Attributes, receive events, present/ACKs, schedule/timer, countdown/pinned/remove). Dev client only (not Expo Go). Setup notes in [`example/README.md`](./example/README.md).
+See [`example/`](./example/) — Expo SDK 58 / RN 0.88 New Architecture playground that exercises the public methods (initialize, permission, register, login, Properties/Attributes, receive events, present/ACKs, schedule/timer, countdown/pinned/remove). Dev client only (not Expo Go). Setup notes in [`example/README.md`](./example/README.md).
 
 ## Releasing
 

@@ -1,10 +1,12 @@
 # ComRaid React Native example
 
-Expo SDK **57** / React Native **0.86** / New Architecture playground for [`@comraid/react-native`](../README.md).
+Expo SDK **58** / React Native **0.88** / New Architecture playground for [`@comraid/react-native`](../README.md).
 
 Use it to learn the public methods: initialize → permission → register → login → Properties/Attributes → receive events → present/ACKs → local schedule/timer → countdown/pinned (iOS shows an ordinary notification).
 
 The example turns on `ios.countdownWidget`, so on an iPhone a timer with `showCountdown` shows a live countdown on the Lock Screen and in the Dynamic Island (iOS 16.2 or later).
+
+Upgrading from an older checkout? Run `npm install`, then `npx expo prebuild --clean`.
 
 Expo Go is **not** supported (native TurboModule). Use a **dev client** / `expo run:*` build.
 
