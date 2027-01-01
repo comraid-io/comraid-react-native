@@ -102,6 +102,36 @@ public class AppDelegate: ExpoAppDelegate {
 	assert.match(next, /RNComraidPushDelegate\.handleRemoteNotification[^\n]*\n  \}\n\/\/ @generated end comraid-push-fetch\n\}/);
 });
 
+// Expo SDK 58: SceneDelegate starts React Native, so AppDelegate has an extra protocol and no window setup.
+test('Expo helpers wire the scene-based Swift AppDelegate', () => {
+	const src = `internal import Expo
+import React
+import ReactAppDependencyProvider
+
+@main
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
+  public override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    reactNativeFactory = factory
+
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+}
+
+class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+}
+`;
+	const next = modifyAppDelegate(src, 'swift');
+	assert.match(next, /^import ReactNativeComraid$/m);
+	assert.match(next, /RNComraidPushDelegate\.install\(\)[\s\S]*return super\.application/);
+	const appDelegate = next.slice(0, next.indexOf('class ReactNativeDelegate'));
+	assert.match(appDelegate, /RNComraidPushDelegate\.setDeviceToken/);
+	assert.match(appDelegate, /RNComraidPushDelegate\.handleRemoteNotification/);
+	assert.equal(modifyAppDelegate(next, 'swift'), next);
+});
+
 test('Expo helpers wire APNs token + notification delegate in ObjC AppDelegate', () => {
 	const src = `#import "AppDelegate.h"
 
