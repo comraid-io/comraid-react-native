@@ -21,6 +21,7 @@ import com.comraid.android.listeners.InAppMessagePresenter
 import com.comraid.android.listeners.RemoteMessageListener
 import com.comraid.android.listeners.TokenRefreshListener
 import com.comraid.android.models.ComRaidNotification
+import com.comraid.android.models.ComRaidNotificationAction
 import com.comraid.android.models.ComRaidScheduleRequest
 import com.comraid.android.models.CountdownStyle
 import com.comraid.android.models.DeviceProperties
@@ -501,6 +502,34 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     prefs().edit().putBoolean(KEY_PERMISSION_REQUESTED, true).apply()
   }
 
+  override fun presentLocalNotification(
+    id: String,
+    title: String,
+    body: String,
+    dataJson: String,
+    pinned: Boolean,
+    pinnedDurationMs: Double,
+    actionsJson: String,
+    sound: String,
+    androidChannelId: String,
+    promise: Promise,
+  ) = resolve(promise) {
+    ComRaid.presentLocalNotification(
+      notification(
+        id,
+        title,
+        body,
+        dataJson,
+        pinned,
+        pinnedDurationMs,
+        actionsJson,
+        sound,
+        androidChannelId,
+      ),
+    )
+    null
+  }
+
   override fun schedule(
     id: String,
     title: String,
@@ -511,12 +540,25 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     dataJson: String,
     pinned: Boolean,
     pinnedDurationMs: Double,
+    actionsJson: String,
+    sound: String,
+    androidChannelId: String,
     promise: Promise,
   ) = resolve(promise) {
     scheduleResult(
       ComRaid.schedule(
         ComRaidScheduleRequest(
-          notification = notification(id, title, body, dataJson, pinned, pinnedDurationMs),
+          notification = notification(
+            id,
+            title,
+            body,
+            dataJson,
+            pinned,
+            pinnedDurationMs,
+            actionsJson,
+            sound,
+            androidChannelId,
+          ),
           triggerAtMillis = triggerAtMillis.toLong(),
           precision = precision(precision),
           fallbackPolicy = fallback(fallbackPolicy),
@@ -757,21 +799,46 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     dataJson: String,
     pinned: Boolean,
     pinnedDurationMs: Double,
+    actionsJson: String = "[]",
+    sound: String = "",
+    androidChannelId: String = "",
   ): ComRaidNotification {
     val json = JSONObject(dataJson)
     val data = buildMap {
       json.keys().forEach { key -> put(key, json.getString(key)) }
     }
+    val actions = actions(actionsJson)
+    val channelId = androidChannelId.takeIf { it.isNotBlank() }
     return ComRaidNotification(
       id = id,
       title = title,
       body = body,
+      channelId = channelId,
       data = data,
       pinned = pinned,
       // JS sends 0 for "use the default".
       pinnedDurationMillis = pinnedDurationMs.toLong().takeIf { it > 0 }
         ?: ComRaidNotification.DEFAULT_PINNED_DURATION_MILLIS,
+      actions = actions,
+      sound = sound.takeIf { it.isNotBlank() },
     )
+  }
+
+  private fun actions(actionsJson: String): List<ComRaidNotificationAction> {
+    if (actionsJson.isBlank()) return emptyList()
+    val array = JSONArray(actionsJson)
+    return buildList {
+      for (i in 0 until array.length()) {
+        val obj = array.optJSONObject(i) ?: continue
+        add(
+          ComRaidNotificationAction(
+            id = obj.optString("id"),
+            text = obj.optString("text"),
+            icon = obj.optString("icon").trim().takeIf { it.isNotEmpty() },
+          ),
+        )
+      }
+    }
   }
 
   private fun jsonObjectToMap(json: JSONObject): Map<String, Any?> = buildMap {

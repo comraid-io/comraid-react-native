@@ -53,7 +53,7 @@ test('schedule forwards pinned options; 0 asks native for the default duration',
 		triggerAt,
 	});
 	assert.deepEqual(
-		calls.map(call => call.slice(-2)),
+		calls.map(call => call.slice(-5, -3)),
 		[
 			[false, 0],
 			[true, 0],
