@@ -68,7 +68,8 @@ export interface Spec extends TurboModule {
 		defaultChannelName: string,
 		smallIconResourceName: string,
 		storageSuiteName: string,
-		displayForegroundNotifications: boolean,
+		/** `null` when the app did not set it: then an `onMessage` handler decides. */
+		displayForegroundNotifications: boolean | null,
 		accentColor: string,
 	): Promise<void>;
 	requestNotificationPermission(): Promise<boolean>;
@@ -119,7 +120,20 @@ export interface Spec extends TurboModule {
 	/** Resolves a `NativeRemoteMessage`; codegen cannot type string maps, so it is untyped here. */
 	getInitialNotification(): Promise<CodegenTypes.UnsafeObject | null>;
 	presentNotification(messageJson: string): Promise<void>;
+	presentLocalNotification(
+		id: string,
+		title: string,
+		body: string,
+		dataJson: string,
+		pinned: boolean,
+		pinnedDurationMs: number,
+		actionsJson: string,
+		sound: string,
+		androidChannelId: string,
+	): Promise<void>;
 	setBackgroundHandlerRegistered(registered: boolean): Promise<void>;
+	/** Whether JavaScript has an `onMessage` handler. */
+	setForegroundHandlerRegistered(registered: boolean): Promise<void>;
 	/** In-app messages: local triggers (kept on the device, passed to a presenter). */
 	addTrigger(key: string, value: string): Promise<void>;
 	addTriggers(triggersJson: string): Promise<void>;
@@ -153,6 +167,9 @@ export interface Spec extends TurboModule {
 		dataJson: string,
 		pinned: boolean,
 		pinnedDurationMs: number,
+		actionsJson: string,
+		sound: string,
+		androidChannelId: string,
 	): Promise<NativeScheduleResult>;
 	startTimer(
 		id: string,

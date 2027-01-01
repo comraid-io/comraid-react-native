@@ -54,6 +54,24 @@ static NSDictionary *RNComraidData(NSString *json, NSError **error)
   return value;
 }
 
+static NSArray *RNComraidActions(NSString *json, NSError **error)
+{
+  if (json.length == 0) {
+    return @[];
+  }
+  NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
+  id value = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
+  if (![value isKindOfClass:[NSArray class]]) {
+    if (error && !*error) {
+      *error = [NSError errorWithDomain:@"Comraid"
+                                   code:2002
+                               userInfo:@{NSLocalizedDescriptionKey: @"Notification actions must encode a JSON array"}];
+    }
+    return nil;
+  }
+  return value;
+}
+
 static void RNComraidReject(NSError *error, RCTPromiseRejectBlock reject)
 {
   NSString *code = error.domain.length > 0 ? error.domain : @"COMRAID_ERROR";
@@ -106,7 +124,7 @@ defaultChannelId:(NSString *)defaultChannelId
 defaultChannelName:(NSString *)defaultChannelName
 smallIconResourceName:(NSString *)smallIconResourceName
  storageSuiteName:(NSString *)storageSuiteName
-displayForegroundNotifications:(BOOL)displayForegroundNotifications
+displayForegroundNotifications:(NSNumber *)displayForegroundNotifications
       accentColor:(NSString *)accentColor
           resolve:(RCTPromiseResolveBlock)resolve
            reject:(RCTPromiseRejectBlock)reject
@@ -126,18 +144,21 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
   }
   NSString *suite = storageSuiteName.length > 0 ? storageSuiteName : nil;
   NSString *base = apiBaseURL.length > 0 ? apiBaseURL : nil;
+  if (displayForegroundNotifications == nil) {
+    // Not set: an `onMessage` handler decides what shows.
+    [RNComraidBridge() configureWithAppId:appId
+                               apiBaseURL:base
+                          apnsEnvironment:apnsEnvironment
+                         storageSuiteName:suite
+                               completion:RNComraidVoidCompletion(resolve, reject)];
+    return;
+  }
   [RNComraidBridge() configureWithAppId:appId
-                                  apiBaseURL:base
-                             apnsEnvironment:apnsEnvironment
-                            storageSuiteName:suite
-             displayForegroundNotifications:displayForegroundNotifications
-                                  completion:^(NSError *error) {
-    if (error) {
-      RNComraidReject(error, reject);
-    } else {
-      resolve(nil);
-    }
-  }];
+                             apiBaseURL:base
+                        apnsEnvironment:apnsEnvironment
+                       storageSuiteName:suite
+         displayForegroundNotifications:displayForegroundNotifications.boolValue
+                             completion:RNComraidVoidCompletion(resolve, reject)];
 }
 
 - (void)getCapabilities:(RCTPromiseResolveBlock)resolve
@@ -391,6 +412,38 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
   }];
 }
 
+- (void)presentLocalNotification:(NSString *)id
+                           title:(NSString *)title
+                            body:(NSString *)body
+                        dataJson:(NSString *)dataJson
+                          pinned:(BOOL)pinned
+                pinnedDurationMs:(double)pinnedDurationMs
+                     actionsJson:(NSString *)actionsJson
+                           sound:(NSString *)sound
+                androidChannelId:(NSString *)androidChannelId
+                         resolve:(RCTPromiseResolveBlock)resolve
+                          reject:(RCTPromiseRejectBlock)reject
+{
+  (void)pinned;
+  (void)pinnedDurationMs;
+  (void)androidChannelId;
+  NSError *parseError = nil;
+  NSDictionary *userInfo = RNComraidData(dataJson, &parseError);
+  NSArray *actions = RNComraidActions(actionsJson, &parseError);
+  if (parseError) {
+    RNComraidReject(parseError, reject);
+    return;
+  }
+  NSString *soundName = sound.length > 0 ? sound : nil;
+  [RNComraidBridge() presentLocalNotificationWithId:id
+                                             title:title
+                                              body:body
+                                          userInfo:userInfo
+                                           actions:actions
+                                             sound:soundName
+                                        completion:RNComraidVoidCompletion(resolve, reject)];
+}
+
 - (void)schedule:(NSString *)id
            title:(NSString *)title
             body:(NSString *)body
@@ -400,15 +453,21 @@ displayForegroundNotifications:(BOOL)displayForegroundNotifications
         dataJson:(NSString *)dataJson
           pinned:(BOOL)pinned
 pinnedDurationMs:(double)pinnedDurationMs
+     actionsJson:(NSString *)actionsJson
+           sound:(NSString *)sound
+androidChannelId:(NSString *)androidChannelId
          resolve:(RCTPromiseResolveBlock)resolve
           reject:(RCTPromiseRejectBlock)reject
 {
+  (void)androidChannelId;
   NSError *parseError = nil;
   NSDictionary *userInfo = RNComraidData(dataJson, &parseError);
+  NSArray *actions = RNComraidActions(actionsJson, &parseError);
   if (parseError) {
     RNComraidReject(parseError, reject);
     return;
   }
+  NSString *soundName = sound.length > 0 ? sound : nil;
   [RNComraidBridge() scheduleWithId:id
                                    title:title
                                     body:body
@@ -418,6 +477,8 @@ pinnedDurationMs:(double)pinnedDurationMs
                                 userInfo:userInfo
                                   pinned:pinned
                     pinnedDurationMillis:pinnedDurationMs
+                                 actions:actions
+                                   sound:soundName
                               completion:^(NSDictionary *value, NSError *error) {
     if (error) {
       RNComraidReject(error, reject);
@@ -605,6 +666,19 @@ pinnedDurationMs:(double)pinnedDurationMs
   }];
 }
 
+// The module instance whose JavaScript last reported its `onMessage` handlers.
+static __weak RNComraid *RNComraidForegroundOwner;
+
+- (void)setForegroundHandlerRegistered:(BOOL)registered
+                               resolve:(RCTPromiseResolveBlock)resolve
+                                reject:(RCTPromiseRejectBlock)reject
+{
+  @synchronized([RNComraid class]) {
+    RNComraidForegroundOwner = self;
+    [RNComraidBridge() setForegroundHandlerRegistered:registered completion:RNComraidVoidCompletion(resolve, reject)];
+  }
+}
+
 #pragma mark - In-app messages (thin forwards to the iOS SDK's Objective-C bridge)
 
 - (void)addTrigger:(NSString *)key
@@ -710,6 +784,14 @@ pinnedDurationMs:(double)pinnedDurationMs
 
 - (void)invalidate
 {
+  // The `onMessage` handlers go away with this JavaScript side. A new one may already have reported
+  // its own, so only the last side to report is cleared.
+  @synchronized([RNComraid class]) {
+    if (RNComraidForegroundOwner == self) {
+      RNComraidForegroundOwner = nil;
+      [RNComraidBridge() setForegroundHandlerRegistered:NO completion:^(NSError *error) {}];
+    }
+  }
   // A JS presenter that outlives its React instance would receive every message and draw none.
   [RNComraidBridge() setInAppMessagePresenterEnabled:NO completion:^(NSError *error) {}];
 }

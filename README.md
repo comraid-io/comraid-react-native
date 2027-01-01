@@ -9,8 +9,9 @@ Canonical docs: [docs.comraid.io/sdks/react-native](https://docs.comraid.io/sdks
 ## Requirements
 
 - React Native New Architecture with Codegen
-- React Native 0.79 or newer; verified with React Native 0.86.3
+- React Native 0.79 or newer; verified with React Native 0.88.2
 - iOS 15 or newer
+- **Xcode 27:** use Expo SDK 58 or newer. iOS 27 closes an app built with Xcode 27 at launch unless it uses the scene life cycle, and the Expo SDK 57 template does not. This comes from iOS, not from this package
 - Android API 24 or newer
 - Android needs Firebase (`google-services.json`); iOS needs an APNs key/cert in your Apple developer account. Expo apps: the config plugin wires Gradle / AppDelegate for the happy path (see below)
 - Expo development or production builds for Expo apps; Expo Go cannot load this native module
@@ -120,13 +121,17 @@ await ComRaid.initialize({
 
 #### `getCapabilities(): Promise<Capabilities>`
 
-Reads platform notification / exact-alarm capability from the native SDK.
+Reads platform notification / exact-alarm capability from the native SDK. This is a local read; it does not send permission to ComRaid.
 
 **Returns:** `Promise<Capabilities>` — `platform`, `notificationsEnabled`, `authorizationStatus` (`authorized` / `denied` / Android `notDetermined` before the first prompt), `exactAlarmsAvailable`
 
+#### Automatic permission sync (native)
+
+Android and iOS SDKs automatically report OS notification permission (`authorization_status`, `notifications_enabled`) on `register`, after the permission prompt completes, and on app foreground when the OS state changed since the last synced value. React Native inherits that through the native modules — there is no JS HTTP client and no JS `session` method. Local `getCapabilities()` stays available for in-app UI.
+
 #### `requestNotificationPermission(): Promise<boolean>`
 
-Requests OS notification permission only — it does not register a Subscription. Call `register()` after a grant (SubscribeBanner / the subscribe flow already do this once). On iOS, ensure the APNs token is forwarded natively first (Expo config plugin does this after prebuild).
+Requests OS notification permission only — it does not register a Subscription. Call `register()` after a grant (SubscribeBanner / the subscribe flow already do this once). On iOS, ensure the APNs token is forwarded natively first (Expo config plugin does this after prebuild). Prompt completion is reported by the native SDKs.
 
 Safe to call at app start. On Android, if no screen is showing yet (a cold start), the call waits for one and then shows the prompt, instead of failing. If none appears within 10 seconds it rejects with `NO_ACTIVITY`. Calling it again while the prompt is open does not fail: every caller gets the same answer. You do not need your own retry loop.
 
@@ -176,8 +181,9 @@ await ComRaid.logout();
 
 Android and iOS SDKs auto-collect app/SDK version, OS, model, locale, language, timezone
 and country on `register` and eligible foregrounds, and POST `/session` with a ~30 minute
-background debounce. React Native inherits that behavior through the native modules —
-there is no JS `session` method.
+background debounce. They also sync OS notification permission on register, prompt
+completion, and foreground change. React Native inherits that behavior through the native
+modules — there is no JS `session` method.
 
 #### `setDeviceProperties(properties: DeviceProperties): Promise<void>`
 
@@ -407,13 +413,25 @@ End a Live activity from the app. It disappears at once and ComRaid is told it e
 
 Local notifications only — not server **Message** / **Campaign** sends. Prefer ComRaid schedule APIs over Expo `Notifications.scheduleNotificationAsync` when using this package.
 
+#### `presentLocalNotification(notification: NotificationContent): Promise<void>`
+
+Shows a Local notification immediately. Reusing an `id` replaces the shown notification for that `id` and cancels any pending schedule with the same `id`. `cancel(id)` removes it. Body and action taps arrive through `onNotificationOpenedApp` / `getInitialNotification` with `actionId` and without a remote Delivery ACK.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs`, `actions`, `sound`, `androidChannelId` |
+
+**Returns:** `Promise<void>`
+
+Blank `id`, `title` or `body` is rejected. `actions` may contain at most 3 items; every action needs a non-empty unique `id` and non-empty `text`. `sound` and `androidChannelId` fall back to the SDK defaults when omitted. `androidChannelId` is Android-only.
+
 #### `schedule(options: ScheduleOptions): Promise<ScheduleResult>`
 
 Schedules a local notification at a future trigger time.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs` (see [Countdown and pinned](#countdown-and-pinned-notifications)) |
+| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs`, `actions`, `sound`, `androidChannelId` (see [Countdown and pinned](#countdown-and-pinned-notifications)) |
 | `options.triggerAt` | `Date \| number` | yes | Future `Date` or Unix time in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` when exact is unavailable |
@@ -489,6 +507,15 @@ Lists pending local schedules.
 **Returns:** `Promise<PendingSchedule[]>` — each entry has `notification` (`id`, `title`, `body`) and `triggerAt`
 
 ```ts
+await ComRaid.presentLocalNotification({
+  id: 'quiz',
+  title: 'Play now',
+  body: 'Your quiz is ready.',
+  data: { screen: 'quiz' },
+  actions: [{ id: 'START_QUIZ', text: 'Start Quiz' }],
+  androidChannelId: 'comraid-example',
+});
+
 const scheduled = await ComRaid.schedule({
   notification: {
     id: 'reminder-1',
@@ -576,7 +603,7 @@ Exported from `@comraid/react-native` (see `src/index.ts`):
 | `ContactAttributes` | Contact Attribute map (`string \| number \| boolean \| null`) |
 | `RemoteMessage` | Receive / present Notification event (see below) |
 | `RemoteMessageAction` | Action button on a `RemoteMessage` (`id`, `text`, optional `icon`) |
-| `NotificationContent` | Local notification payload (`data` values must be strings) |
+| `NotificationContent` | Local notification payload (`data` values must be strings; optional `actions`, `sound`, `androidChannelId`) |
 | `ScheduleOptions` / `TimerOptions` | `schedule` / `startTimer` input |
 | `ScheduleResult` / `PendingSchedule` | Schedule outputs |
 | `Timer` / `TimerState` | Timer pause/resume/list outputs |
@@ -586,6 +613,34 @@ Exported from `@comraid/react-native` (see `src/index.ts`):
 | `InAppButton` | `id`, `label` and optional `deepLink` (your app routes it) |
 | `InAppLayout` | `'modal' \| 'banner_top' \| 'banner_bottom' \| 'fullscreen'` |
 | `InAppMessageHandle` / `InAppMessagePresenter` / `InAppMessageListener` | Report outcomes, draw messages yourself, observe messages |
+
+### Pushes while the app is open
+
+Without an `onMessage` handler, a push that arrives while the app is open shows by itself. Once you add one, you decide:
+
+```ts
+// Runs only while the app is open. Once you add it, you decide what to show.
+ComRaid.onMessage(async message => {
+  await ComRaid.presentNotification(message); // show it as usual
+  // or show your own UI, and call acknowledgeOpened when the person opens it
+  // or show a Local notification with presentLocalNotification
+  // or do nothing
+});
+```
+
+| `displayForegroundNotifications` | No `onMessage` handler | With an `onMessage` handler |
+|---|---|---|
+| left out | Shows | Your handler decides |
+| `true` | Shows | Shows, and your handler runs too |
+| `false` | Hidden | Your handler decides |
+
+- `presentNotification` and Local notifications always show, and the same push shows only once.
+- The handlers that exist when the push arrives decide. One that arrives before you add `onMessage` shows by itself.
+- Delivered is reported in every case. If you show your own UI, call `acknowledgeOpened` when the person opens it.
+- A Data-only Notification never shows by itself. Pushes that arrive in the background are not affected.
+- On iPhone, if another library is already the notification center's delegate, that library decides what shows.
+
+**Upgrading from `0.3.x`:** with an `onMessage` handler and no `displayForegroundNotifications`, pushes no longer show by themselves while the app is open. Set it to `true` to keep the old behaviour.
 
 ### `RemoteMessage`
 
@@ -709,6 +764,8 @@ Optional iOS local override while developing: `ios.comraidPath` (path to the `co
 
 ComRaid pushes are FCM data messages and the SDK always draws the notification itself, so the icon and `defaultNotificationColor` apply in the foreground, background and killed states. You do **not** need `com.google.firebase.messaging.default_notification_icon` / `_color` for ComRaid; set them only for non-ComRaid FCM notification messages your app also receives.
 
+**Default channel importance and sound (Android).** `android.defaultChannelImportance` takes `min`, `low`, `default` or `high`, and `android.defaultChannelSound` takes `default`, `none` or the name of a sound in `res/raw` without its extension. Left out, the channel is high importance with the system sound. An unknown importance fails prebuild. Android fixes both when it first creates the channel, so reinstall the app after changing them.
+
 **Static frameworks (`useFrameworks: "static"`).** Supported, for example when you use `@react-native-firebase`. The iOS native code does not need Clang modules, so no Podfile patches are required. `scripts/ios-build-matrix.sh` builds the pod for a device in the default, static, and build-from-source configurations (Debug and Release). With static frameworks, remove the notification-service extension and countdown widget targets, since CocoaPods cannot mix framework and non-framework embedded targets (the script does this on its temporary copy).
 
 You may also pass `android.googleServicesFile` as a plugin option (same path). The plugin:
@@ -796,7 +853,7 @@ Bare React Native without the Expo plugin: add the Podfile lines yourself after 
 
 ## Example app
 
-See [`example/`](./example/) — Expo SDK 57 / RN 0.86 New Architecture playground that exercises the public methods (initialize, permission, register, login, Properties/Attributes, receive events, present/ACKs, schedule/timer, countdown/pinned/remove). Dev client only (not Expo Go). Setup notes in [`example/README.md`](./example/README.md).
+See [`example/`](./example/) — Expo SDK 58 / RN 0.88 New Architecture playground that exercises the public methods (initialize, permission, register, login, Properties/Attributes, receive events, present/ACKs, schedule/timer, countdown/pinned/remove). Dev client only (not Expo Go). Setup notes in [`example/README.md`](./example/README.md).
 
 ## Releasing
 

@@ -56,6 +56,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 			},
 		],
 		'expo-dev-client',
+		'expo-status-bar',
+		'./plugins/with-chime',
 		[
 			'@comraid/react-native',
 			{

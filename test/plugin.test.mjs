@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -103,6 +104,36 @@ public class AppDelegate: ExpoAppDelegate {
 	const launchBody = next.slice(next.indexOf('didFinishLaunchingWithOptions'), next.indexOf('didRegisterFor'));
 	assert.match(launchBody, /return super\.application[^\n]*\n  \}/);
 	assert.match(next, /RNComraidPushDelegate\.handleRemoteNotification[^\n]*\n  \}\n\/\/ @generated end comraid-push-fetch\n\}/);
+});
+
+// Expo SDK 58: SceneDelegate starts React Native, so AppDelegate has an extra protocol and no window setup.
+test('Expo helpers wire the scene-based Swift AppDelegate', () => {
+	const src = `internal import Expo
+import React
+import ReactAppDependencyProvider
+
+@main
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
+  public override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    reactNativeFactory = factory
+
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+}
+
+class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+}
+`;
+	const next = modifyAppDelegate(src, 'swift');
+	assert.match(next, /^import ReactNativeComraid$/m);
+	assert.match(next, /RNComraidPushDelegate\.install\(\)[\s\S]*return super\.application/);
+	const appDelegate = next.slice(0, next.indexOf('class ReactNativeDelegate'));
+	assert.match(appDelegate, /RNComraidPushDelegate\.setDeviceToken/);
+	assert.match(appDelegate, /RNComraidPushDelegate\.handleRemoteNotification/);
+	assert.equal(modifyAppDelegate(next, 'swift'), next);
 });
 
 test('Expo helpers wire APNs token + notification delegate in ObjC AppDelegate', () => {
@@ -233,6 +264,13 @@ test('Notification Service Extension registers once with EAS Build', async () =>
 			entitlements: {},
 		},
 	]);
+});
+
+// The app module cannot see the Android SDK's classes (the library declares it with `implementation`),
+// and the bridge reports the result of its own prompt, so nothing may be added to MainActivity.
+test('Expo plugin leaves MainActivity alone', () => {
+	const plugin = fs.readFileSync(new URL('../plugin/build/index.js', import.meta.url), 'utf8');
+	assert.doesNotMatch(plugin, /MainActivity\(|onRequestPermissionsResult/);
 });
 
 const metaValue = (application, name) =>

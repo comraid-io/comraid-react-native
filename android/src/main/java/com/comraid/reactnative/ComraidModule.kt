@@ -21,6 +21,7 @@ import com.comraid.android.listeners.InAppMessagePresenter
 import com.comraid.android.listeners.RemoteMessageListener
 import com.comraid.android.listeners.TokenRefreshListener
 import com.comraid.android.models.ComRaidNotification
+import com.comraid.android.models.ComRaidNotificationAction
 import com.comraid.android.models.ComRaidScheduleRequest
 import com.comraid.android.models.CountdownStyle
 import com.comraid.android.models.DeviceProperties
@@ -52,6 +53,10 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
   private val mainHandler = Handler(Looper.getMainLooper())
   private val activityWaitTimeout = Runnable { rejectWaitingForActivity() }
   private var listenersAttached = false
+
+  /** Whether JavaScript has an `onMessage` handler. Guarded by [listenerLock], like [listenersAttached]. */
+  private var foregroundHandlerRegistered = false
+  private val listenerLock = Any()
 
   private val foregroundListener = RemoteMessageListener { event ->
     emit(EVENT_MESSAGE, remoteMessageMap(event))
@@ -122,7 +127,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     defaultChannelName: String,
     smallIconResourceName: String,
     storageSuiteName: String,
-    displayForegroundNotifications: Boolean,
+    displayForegroundNotifications: Boolean?,
     accentColor: String,
     promise: Promise,
   ) = resolve(promise) {
@@ -229,14 +234,15 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
 
   /** Shows the system prompt as soon as a permission-capable Activity is on screen. */
   private fun promptWhenActivityIsReady() {
-    val activity = reactContext.getCurrentActivity() as? PermissionAwareActivity ?: return
+    val permissionAware = reactContext.getCurrentActivity() as? PermissionAwareActivity ?: return
     synchronized(permissionLock) {
       if (promptShown || permissionPromises.isEmpty()) return
       promptShown = true
     }
     mainHandler.removeCallbacks(activityWaitTimeout)
     markPermissionRequested()
-    activity.requestPermissions(
+    // Permission-only prompt: React Native already delivers this request code to the module.
+    permissionAware.requestPermissions(
       arrayOf(Manifest.permission.POST_NOTIFICATIONS),
       PERMISSION_REQUEST_CODE,
       this,
@@ -402,6 +408,15 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     null
   }
 
+  override fun setForegroundHandlerRegistered(registered: Boolean, promise: Promise) = resolve(promise) {
+    synchronized(listenerLock) {
+      foregroundHandlerRegistered = registered
+      // A late call from a closed JavaScript side must not attach this module again.
+      if (listenersAttached) ComRaid.addForegroundMessageListener(foregroundListener, registered)
+    }
+    null
+  }
+
   // ---- In-app messages: thin forwards to the Android SDK ----
 
   override fun addTrigger(key: String, value: String, promise: Promise) = resolve(promise) {
@@ -490,8 +505,10 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
       promptShown = false
       permissionPromises.toList().also { permissionPromises.clear() }
     }
-    // Permission-only: SubscribeBanner / runSubscribeFlow call register once after this resolves.
+    // Permission-only JS result: SubscribeBanner / runSubscribeFlow call register once after this resolves.
     waiting.forEach { it.resolve(granted) }
+    // Native SDK reports grant/deny on an existing Subscription without registering a new one.
+    runCatching { ComRaid.reportNotificationPermission() }
     return true
   }
 
@@ -505,6 +522,34 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     prefs().edit().putBoolean(KEY_PERMISSION_REQUESTED, true).apply()
   }
 
+  override fun presentLocalNotification(
+    id: String,
+    title: String,
+    body: String,
+    dataJson: String,
+    pinned: Boolean,
+    pinnedDurationMs: Double,
+    actionsJson: String,
+    sound: String,
+    androidChannelId: String,
+    promise: Promise,
+  ) = resolve(promise) {
+    ComRaid.presentLocalNotification(
+      notification(
+        id,
+        title,
+        body,
+        dataJson,
+        pinned,
+        pinnedDurationMs,
+        actionsJson,
+        sound,
+        androidChannelId,
+      ),
+    )
+    null
+  }
+
   override fun schedule(
     id: String,
     title: String,
@@ -515,12 +560,25 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     dataJson: String,
     pinned: Boolean,
     pinnedDurationMs: Double,
+    actionsJson: String,
+    sound: String,
+    androidChannelId: String,
     promise: Promise,
   ) = resolve(promise) {
     scheduleResult(
       ComRaid.schedule(
         ComRaidScheduleRequest(
-          notification = notification(id, title, body, dataJson, pinned, pinnedDurationMs),
+          notification = notification(
+            id,
+            title,
+            body,
+            dataJson,
+            pinned,
+            pinnedDurationMs,
+            actionsJson,
+            sound,
+            androidChannelId,
+          ),
           triggerAtMillis = triggerAtMillis.toLong(),
           precision = precision(precision),
           fallbackPolicy = fallback(fallbackPolicy),
@@ -599,17 +657,18 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     }
   }
 
-  private fun attachNativeListeners() {
+  private fun attachNativeListeners() = synchronized(listenerLock) {
     if (listenersAttached) return
     listenersAttached = true
-    ComRaid.addForegroundMessageListener(foregroundListener)
+    // This listener only forwards events. It counts as a handler once JavaScript has one.
+    ComRaid.addForegroundMessageListener(foregroundListener, foregroundHandlerRegistered)
     ComRaid.addBackgroundMessageListener(backgroundListener)
     ComRaid.addNotificationOpenedListener(openedListener)
     ComRaid.addTokenRefreshListener(tokenListener)
     ComRaid.addInAppMessageListener(inAppListener)
   }
 
-  private fun detachNativeListeners() {
+  private fun detachNativeListeners() = synchronized(listenerLock) {
     if (!listenersAttached) return
     listenersAttached = false
     ComRaid.removeForegroundMessageListener(foregroundListener)
@@ -761,21 +820,46 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     dataJson: String,
     pinned: Boolean,
     pinnedDurationMs: Double,
+    actionsJson: String = "[]",
+    sound: String = "",
+    androidChannelId: String = "",
   ): ComRaidNotification {
     val json = JSONObject(dataJson)
     val data = buildMap {
       json.keys().forEach { key -> put(key, json.getString(key)) }
     }
+    val actions = actions(actionsJson)
+    val channelId = androidChannelId.takeIf { it.isNotBlank() }
     return ComRaidNotification(
       id = id,
       title = title,
       body = body,
+      channelId = channelId,
       data = data,
       pinned = pinned,
       // JS sends 0 for "use the default".
       pinnedDurationMillis = pinnedDurationMs.toLong().takeIf { it > 0 }
         ?: ComRaidNotification.DEFAULT_PINNED_DURATION_MILLIS,
+      actions = actions,
+      sound = sound.takeIf { it.isNotBlank() },
     )
+  }
+
+  private fun actions(actionsJson: String): List<ComRaidNotificationAction> {
+    if (actionsJson.isBlank()) return emptyList()
+    val array = JSONArray(actionsJson)
+    return buildList {
+      for (i in 0 until array.length()) {
+        val obj = array.optJSONObject(i) ?: continue
+        add(
+          ComRaidNotificationAction(
+            id = obj.optString("id"),
+            text = obj.optString("text"),
+            icon = obj.optString("icon").trim().takeIf { it.isNotEmpty() },
+          ),
+        )
+      }
+    }
   }
 
   private fun jsonObjectToMap(json: JSONObject): Map<String, Any?> = buildMap {

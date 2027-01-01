@@ -1,10 +1,12 @@
 # ComRaid React Native example
 
-Expo SDK **57** / React Native **0.86** / New Architecture playground for [`@comraid/react-native`](../README.md).
+Expo SDK **58** / React Native **0.88** / New Architecture playground for [`@comraid/react-native`](../README.md).
 
-Use it to learn the public methods: initialize → permission → register → login → Properties/Attributes → receive events → present/ACKs → local schedule/timer → countdown/pinned (iOS shows an ordinary notification).
+Use it to learn the public methods: initialize → permission → register → login → Properties/Attributes → receive events → present/ACKs → local notifications with action buttons → local schedule/timer → countdown/pinned (iOS shows an ordinary notification).
 
 The example turns on `ios.countdownWidget`, so on an iPhone a timer with `showCountdown` shows a live countdown on the Lock Screen and in the Dynamic Island (iOS 16.2 or later).
+
+Upgrading from an older checkout? Run `npm install`, then `npx expo prebuild --clean`.
 
 Expo Go is **not** supported (native TurboModule). Use a **dev client** / `expo run:*` build.
 
@@ -74,7 +76,23 @@ The ids are made up, so the server will not accept their ACKs.
 5. Send a Message from the dashboard or `@comraid/node` to that External user ID
 6. Watch **onMessage** / **onNotificationOpenedApp** / background logs
 
+Under **Push while the app is open**, choose what the `onMessage` handler does (show it, own popup, Local notification, ignore, or no handler) and the value of `displayForegroundNotifications`, then send a push with the app open.
+
+The native SDKs report the notification permission to ComRaid on **register**, after **requestNotificationPermission**, and
+when the app comes back to the front after a change in Settings. The Dashboard shows it on the Contact's Endpoint.
+
 `setBackgroundMessageHandler` is registered in [`index.ts`](./index.ts) before the root component mounts.
+
+## Image and sound
+
+`plugins/with-chime.js` bundles `assets/sounds/chime.wav` into both apps. Run `npx expo prebuild --clean` after adding it.
+**presentNotification (image + chime)** shows a picture on both platforms and plays the chime on iOS.
+
+To hear it on a push:
+
+- **iOS:** set the Notification's **Sound** to `chime.wav`.
+- **Android 8 and later:** create a Category with the custom sound `chime` and send in that Category. A sound set on the
+  Notification itself is ignored.
 
 ## Layout
 
@@ -82,7 +100,9 @@ The ids are made up, so the server will not accept their ACKs.
 |------|------|
 | `App.tsx` | Method playground + event log |
 | `index.ts` | Background message handler + root register |
+| `plugins/with-chime.js` | Bundles the test sound |
 | `app.config.ts` | Expo config + `@comraid/react-native` plugin |
+| `src/foreground.ts` | What to do with a push while the app is open |
 | `src/config.ts` | `EXPO_PUBLIC_*` loader |
 | `.env.example` | Required env vars |
 

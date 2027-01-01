@@ -61,6 +61,9 @@ test('Android bridge forwards attribute and ACK APIs to ComRaid', () => {
 	assert.match(moduleKt, /ComRaid\.getInitialNotification/);
 	assert.match(moduleKt, /ComRaid\.presentNotification/);
 	assert.match(moduleKt, /ComRaid\.setBackgroundHandlerRegistered/);
+	// The module's own listener must never count as the app's handler by default.
+	assert.match(moduleKt, /addForegroundMessageListener\(foregroundListener, foregroundHandlerRegistered\)/);
+	assert.doesNotMatch(moduleKt, /addForegroundMessageListener\(foregroundListener\)/);
 	assert.match(moduleKt, /ComRaid\.pauseTimer/);
 	assert.match(moduleKt, /ComRaid\.resumeTimer/);
 	assert.match(moduleKt, /ComRaid\.cancelTimer/);
@@ -142,6 +145,7 @@ test('iOS bridge forwards attribute, properties, and ACK APIs to ComraidBridge',
 	assert.match(moduleMm, /\[RNComraidBridge\(\) getInitialNotificationWithCompletion:/);
 	assert.match(moduleMm, /\[RNComraidBridge\(\) presentNotificationWithMessageJson:/);
 	assert.match(moduleMm, /\[RNComraidBridge\(\) setBackgroundHandlerRegistered:/);
+	assert.match(moduleMm, /\[RNComraidBridge\(\) setForegroundHandlerRegistered:/);
 	assert.match(moduleMm, /\[RNComraidBridge\(\) pauseTimerWithId:/);
 	assert.match(moduleMm, /\[RNComraidBridge\(\) resumeTimerWithId:/);
 	assert.match(moduleMm, /\[RNComraidBridge\(\) cancelTimerWithId:/);
