@@ -815,19 +815,6 @@ Both releases include Live activities and Countdown and Pinned notifications.
 
 - **Apps that use `dependencyResolutionManagement` with `FAIL_ON_PROJECT_REPOS`:** declare the same repository in `settings.gradle` instead.
 
-Bare Android apps should also forward permission results so the native SDK can sync permission after the prompt. The Expo plugin adds this override. In `MainActivity`:
-
-```kotlin
-override fun onRequestPermissionsResult(
-  requestCode: Int,
-  permissions: Array<String>,
-  grantResults: IntArray,
-) {
-  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-  ComRaid.onRequestPermissionsResult(requestCode, grantResults)
-}
-```
-
 ### iOS: Swift Package Manager
 
 `ReactNativeComraid.podspec` uses React Native's `spm_dependency` to add the ComRaid Swift package to the pod, so no CocoaPods `ComRaid` pod is needed in the app target. This needs Xcode 16 or later (the package uses Swift tools 6.0) and the standard React Native `Podfile`, which calls `react_native_post_install`. React Native warns about static linking; `USE_FRAMEWORKS=dynamic pod install` avoids it.

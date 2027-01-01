@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -6,7 +7,6 @@ import {
 	ensureFirebaseMessagingDependency,
 	ensureNotificationColorMeta,
 	modifyAppDelegate,
-	modifyMainActivity,
 	apsEnvironmentEntitlement,
 	POST_NOTIFICATIONS,
 	MESSAGING_SERVICE,
@@ -263,79 +263,11 @@ test('Notification Service Extension registers once with EAS Build', async () =>
 	]);
 });
 
-test('Expo plugin forwards MainActivity permission results to the Android SDK', () => {
-	const kotlin = `package com.example.app
-
-import com.facebook.react.ReactActivity
-
-class MainActivity : ReactActivity() {
-}
-`;
-	const once = modifyMainActivity(kotlin, 'kt');
-	assert.match(once, /import com\.comraid\.android\.ComRaid/);
-	assert.match(once, /ComRaid\.onRequestPermissionsResult\(requestCode, grantResults\)/);
-	assert.equal(modifyMainActivity(once, 'kt'), once);
-
-	const java = `package com.example.app;
-
-import com.facebook.react.ReactActivity;
-
-public class MainActivity extends ReactActivity {
-}
-`;
-	const javaOnce = modifyMainActivity(java, 'java');
-	assert.match(javaOnce, /import com\.comraid\.android\.ComRaid;/);
-	assert.match(javaOnce, /ComRaid\.onRequestPermissionsResult\(requestCode, grantResults\)/);
-	assert.equal(modifyMainActivity(javaOnce, 'java'), javaOnce);
-});
-
-test('MainActivity edit goes at class level when methods have nested blocks', () => {
-	const kotlin = `package com.example.app
-
-import android.os.Bundle
-import com.facebook.react.ReactActivity
-
-class MainActivity : ReactActivity() {
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(null)
-  }
-
-  override fun invokeDefaultOnBackPressed() {
-    if (!moveTaskToBack(false)) {
-      super.invokeDefaultOnBackPressed()
-    }
-  }
-}
-`;
-	const java = `package com.example.app;
-
-public class MainActivity extends ReactActivity {
-  @Override
-  public void invokeDefaultOnBackPressed() {
-    if (!moveTaskToBack(false)) {
-      super.invokeDefaultOnBackPressed();
-    }
-  }
-}
-`;
-	for (const [source, language] of [[kotlin, 'kt'], [java, 'java']]) {
-		const out = modifyMainActivity(source, language);
-		const before = out.slice(0, out.indexOf('onRequestPermissionsResult'));
-		const depth = before.split('{').length - before.split('}').length;
-		assert.equal(depth, 1, `${language}: the override must sit directly in the class`);
-	}
-});
-
-test('MainActivity that already handles permission results is left alone', () => {
-	const kotlin = `package com.example.app
-
-class MainActivity : ReactActivity() {
-  override fun onRequestPermissionsResult(code: Int, names: Array<String>, results: IntArray) {
-    super.onRequestPermissionsResult(code, names, results)
-  }
-}
-`;
-	assert.equal(modifyMainActivity(kotlin, 'kt'), kotlin);
+// The app module cannot see the Android SDK's classes (the library declares it with `implementation`),
+// and the bridge reports the result of its own prompt, so nothing may be added to MainActivity.
+test('Expo plugin leaves MainActivity alone', () => {
+	const plugin = fs.readFileSync(new URL('../plugin/build/index.js', import.meta.url), 'utf8');
+	assert.doesNotMatch(plugin, /MainActivity\(|onRequestPermissionsResult/);
 });
 
 test('the aps-environment entitlement uses Apple values, never "sandbox"', () => {

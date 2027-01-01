@@ -9,7 +9,6 @@ const {
   withAndroidManifest,
   withAppBuildGradle,
   withAppDelegate,
-  withMainActivity,
   withDangerousMod,
   withEntitlementsPlist,
   withInfoPlist,
@@ -27,7 +26,6 @@ const {
   apsEnvironmentEntitlement,
   ensureNotificationColorMeta,
   modifyAppDelegate,
-  modifyMainActivity,
 } = require('./android-ios-helpers');
 const { resolveSmallIconName, writeSmallIconDrawables } = require('./android-small-icon');
 const {
@@ -173,14 +171,6 @@ function withComRaid(config, options = {}) {
       return current;
     });
   }
-
-  config = withMainActivity(config, current => {
-    current.modResults.contents = modifyMainActivity(
-      current.modResults.contents,
-      current.modResults.language,
-    );
-    return current;
-  });
 
   if (ios.wireAppDelegate !== false) {
     config = withAppDelegate(config, current => {
