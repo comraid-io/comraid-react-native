@@ -8,6 +8,10 @@
 
 @implementation RNComraidPushDelegate {
   id<UNUserNotificationCenterDelegate> _previousDelegate;
+  // What is being forwarded to _previousDelegate right now. If it comes back,
+  // something further down that chain forwards to us too, so stop there.
+  UNNotification *_forwardingNotification;
+  UNNotificationResponse *_forwardingResponse;
 }
 
 + (instancetype)shared
@@ -73,15 +77,25 @@
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler
 {
   NSDictionary *userInfo = notification.request.content.userInfo;
+  BOOL cameBack = _forwardingNotification == notification;
+  // The center only calls its own delegate, so if that is now the previous one,
+  // it took the center back and is the caller (Expo's
+  // installAsNotificationCenterDelegate, or a second install()).
+  BOOL calledByPrevious = center.delegate == _previousDelegate;
 #if __has_include(<ReactNativeComraid/ReactNativeComraid-Swift.h>) || __has_include("ReactNativeComraid-Swift.h")
-  [RNComraidComRaidCaller handleRemoteNotification:userInfo];
+  if (!cameBack) {
+    [RNComraidComRaidCaller handleRemoteNotification:userInfo];
+  }
 #endif
 
   id<UNUserNotificationCenterDelegate> previous = _previousDelegate;
-  if ([previous respondsToSelector:@selector(userNotificationCenter:willPresentNotification:withCompletionHandler:)]) {
+  if (!cameBack && !calledByPrevious &&
+      [previous respondsToSelector:@selector(userNotificationCenter:willPresentNotification:withCompletionHandler:)]) {
+    _forwardingNotification = notification;
     [previous userNotificationCenter:center
              willPresentNotification:notification
                withCompletionHandler:completionHandler];
+    _forwardingNotification = nil;
     return;
   }
 
@@ -99,15 +113,25 @@
 didReceiveNotificationResponse:(UNNotificationResponse *)response
          withCompletionHandler:(void (^)(void))completionHandler
 {
+  BOOL cameBack = _forwardingResponse == response;
+  // The center only calls its own delegate, so if that is now the previous one,
+  // it took the center back and is the caller (Expo's
+  // installAsNotificationCenterDelegate, or a second install()).
+  BOOL calledByPrevious = center.delegate == _previousDelegate;
 #if __has_include(<ReactNativeComraid/ReactNativeComraid-Swift.h>) || __has_include("ReactNativeComraid-Swift.h")
-  [RNComraidComRaidCaller handleNotificationResponse:response];
+  if (!cameBack) {
+    [RNComraidComRaidCaller handleNotificationResponse:response];
+  }
 #endif
 
   id<UNUserNotificationCenterDelegate> previous = _previousDelegate;
-  if ([previous respondsToSelector:@selector(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:)]) {
+  if (!cameBack && !calledByPrevious &&
+      [previous respondsToSelector:@selector(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:)]) {
+    _forwardingResponse = response;
     [previous userNotificationCenter:center
       didReceiveNotificationResponse:response
                withCompletionHandler:completionHandler];
+    _forwardingResponse = nil;
     return;
   }
 
