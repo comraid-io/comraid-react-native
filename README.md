@@ -609,6 +609,34 @@ Exported from `@comraid/react-native` (see `src/index.ts`):
 | `InAppLayout` | `'modal' \| 'banner_top' \| 'banner_bottom' \| 'fullscreen'` |
 | `InAppMessageHandle` / `InAppMessagePresenter` / `InAppMessageListener` | Report outcomes, draw messages yourself, observe messages |
 
+### Pushes while the app is open
+
+Without an `onMessage` handler, a push that arrives while the app is open shows by itself. Once you add one, you decide:
+
+```ts
+// Runs only while the app is open. Once you add it, you decide what to show.
+ComRaid.onMessage(async message => {
+  await ComRaid.presentNotification(message); // show it as usual
+  // or show your own UI, and call acknowledgeOpened when the person opens it
+  // or show a Local notification with presentLocalNotification
+  // or do nothing
+});
+```
+
+| `displayForegroundNotifications` | No `onMessage` handler | With an `onMessage` handler |
+|---|---|---|
+| left out | Shows | Your handler decides |
+| `true` | Shows | Shows, and your handler runs too |
+| `false` | Hidden | Your handler decides |
+
+- `presentNotification` and Local notifications always show, and the same push shows only once.
+- The handlers that exist when the push arrives decide. One that arrives before you add `onMessage` shows by itself.
+- Delivered is reported in every case. If you show your own UI, call `acknowledgeOpened` when the person opens it.
+- A Data-only Notification never shows by itself. Pushes that arrive in the background are not affected.
+- On iPhone, if another library is already the notification center's delegate, that library decides what shows.
+
+**Upgrading from `0.3.x`:** with an `onMessage` handler and no `displayForegroundNotifications`, pushes no longer show by themselves while the app is open. Set it to `true` to keep the old behaviour.
+
 ### `RemoteMessage`
 
 RNFirebase-shaped event from `onMessage`, `setBackgroundMessageHandler`, `onNotificationOpenedApp`, and `getInitialNotification`. Pass the same object (or a hand-built one) to `presentNotification`. Wrong-typed fields are dropped by the parser rather than throwing. Presentation fields are absent when not set (never empty strings), except `priority` which is always `'high' | 'normal'` on received events.

@@ -13,8 +13,9 @@ export interface ConfigureOptions {
 	/** Optional API base; defaults to https://api.comraid.io on native. */
 	apiBaseURL?: string;
 	/**
-	 * When true (default), non–data-only Notifications are shown by the SDK in the
-	 * foreground. Set false to handle alerts only via `onMessage`.
+	 * Whether pushes show by themselves while the app is open. Left out: they show until you add
+	 * an `onMessage` handler, which then decides. `true`: they always show, and `onMessage` runs too.
+	 * `false`: they never do. `presentNotification` and local notifications show either way.
 	 */
 	displayForegroundNotifications?: boolean;
 	android?: {
@@ -403,6 +404,9 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 	let inAppPresenter: InAppMessagePresenter | null = null;
 	let inAppPresenterSubscription: EventSubscription | null = null;
 
+	/** Native shows pushes itself while this is 0, so it is told when the first is added and the last removed. */
+	let messageHandlers = 0;
+
 	function native() {
 		if (!nativeModule) {
 			throw new Error(
@@ -542,7 +546,7 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 				options.android?.defaultChannelName ?? '',
 				options.android?.smallIconResourceName ?? '',
 				options.ios?.storageSuiteName ?? '',
-				options.displayForegroundNotifications !== false,
+				options.displayForegroundNotifications ?? null,
 				options.android?.accentColor ?? '',
 			);
 		},
@@ -864,11 +868,25 @@ export function createComRaid(nativeModule: Spec | null, events: EventBus) {
 			return () => sub.remove();
 		},
 
+		/**
+		 * Runs only while the app is open. Once you add it, you decide what to show: call
+		 * `presentNotification`, show your own UI, or do nothing. To keep pushes showing by
+		 * themselves as well, set `displayForegroundNotifications` to `true`.
+		 */
 		onMessage(listener: (message: RemoteMessage) => void): Unsubscribe {
 			const sub = events.addListener(EVENT_MESSAGE, event => {
 				listener(parseRemoteMessage(event));
 			});
-			return () => sub.remove();
+			messageHandlers += 1;
+			if (messageHandlers === 1) void nativeModule?.setForegroundHandlerRegistered(true);
+			let removed = false;
+			return () => {
+				if (removed) return;
+				removed = true;
+				sub.remove();
+				messageHandlers -= 1;
+				if (messageHandlers === 0) void nativeModule?.setForegroundHandlerRegistered(false);
+			};
 		},
 
 		/**
