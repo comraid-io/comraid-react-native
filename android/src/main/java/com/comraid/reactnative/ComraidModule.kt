@@ -54,6 +54,10 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
   private val activityWaitTimeout = Runnable { rejectWaitingForActivity() }
   private var listenersAttached = false
 
+  /** Whether JavaScript has an `onMessage` handler. Guarded by [listenerLock], like [listenersAttached]. */
+  private var foregroundHandlerRegistered = false
+  private val listenerLock = Any()
+
   private val foregroundListener = RemoteMessageListener { event ->
     emit(EVENT_MESSAGE, remoteMessageMap(event))
   }
@@ -123,7 +127,7 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     defaultChannelName: String,
     smallIconResourceName: String,
     storageSuiteName: String,
-    displayForegroundNotifications: Boolean,
+    displayForegroundNotifications: Boolean?,
     accentColor: String,
     promise: Promise,
   ) = resolve(promise) {
@@ -399,6 +403,15 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     null
   }
 
+  override fun setForegroundHandlerRegistered(registered: Boolean, promise: Promise) = resolve(promise) {
+    synchronized(listenerLock) {
+      foregroundHandlerRegistered = registered
+      // A late call from a closed JavaScript side must not attach this module again.
+      if (listenersAttached) ComRaid.addForegroundMessageListener(foregroundListener, registered)
+    }
+    null
+  }
+
   // ---- In-app messages: thin forwards to the Android SDK ----
 
   override fun addTrigger(key: String, value: String, promise: Promise) = resolve(promise) {
@@ -637,17 +650,18 @@ class ComraidModule(private val reactContext: ReactApplicationContext) :
     }
   }
 
-  private fun attachNativeListeners() {
+  private fun attachNativeListeners() = synchronized(listenerLock) {
     if (listenersAttached) return
     listenersAttached = true
-    ComRaid.addForegroundMessageListener(foregroundListener)
+    // This listener only forwards events. It counts as a handler once JavaScript has one.
+    ComRaid.addForegroundMessageListener(foregroundListener, foregroundHandlerRegistered)
     ComRaid.addBackgroundMessageListener(backgroundListener)
     ComRaid.addNotificationOpenedListener(openedListener)
     ComRaid.addTokenRefreshListener(tokenListener)
     ComRaid.addInAppMessageListener(inAppListener)
   }
 
-  private fun detachNativeListeners() {
+  private fun detachNativeListeners() = synchronized(listenerLock) {
     if (!listenersAttached) return
     listenersAttached = false
     ComRaid.removeForegroundMessageListener(foregroundListener)

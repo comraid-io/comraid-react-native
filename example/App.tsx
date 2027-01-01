@@ -15,6 +15,13 @@ import {
 
 import { loadConfig, type ExampleConfig } from './src/config';
 import { makeLogEntry, onBackgroundMessage, type LogEntry } from './src/eventLog';
+import {
+	FOREGROUND_CHOICES,
+	FOREGROUND_SETTINGS,
+	handleForegroundMessage,
+	type ForegroundChoice,
+	type ForegroundSetting,
+} from './src/foreground';
 
 type ReadyState = 'booting' | 'ready' | 'config-error';
 
@@ -33,6 +40,24 @@ const QUIZ = {
 	],
 };
 
+function initializeComRaid(config: ExampleConfig, foreground: ForegroundSetting) {
+	return ComRaid.initialize({
+		appId: config.appId,
+		apiBaseURL: config.apiBaseURL,
+		displayForegroundNotifications: foreground,
+		android: {
+			defaultChannelId: 'comraid-example',
+			defaultChannelName: 'ComRaid Example',
+			smallIconResourceName: 'ic_launcher',
+		},
+		ios: {
+			apnsEnvironment: config.apnsEnvironment,
+			// Same App Group as app.config.ts, shared with the Notification Service Extension.
+			storageSuiteName: 'group.io.comraid.example.comraid',
+		},
+	});
+}
+
 export default function App() {
 	const [ready, setReady] = useState<ReadyState>('booting');
 	const [configError, setConfigError] = useState<string | null>(null);
@@ -45,6 +70,8 @@ export default function App() {
 	const [jwt, setJwt] = useState('');
 	const [attrPlan, setAttrPlan] = useState('premium');
 	const [lastMessage, setLastMessage] = useState<RemoteMessage | null>(null);
+	const [foregroundChoice, setForegroundChoice] = useState<ForegroundChoice>('Show it');
+	const [foregroundSetting, setForegroundSetting] = useState<ForegroundSetting>(undefined);
 
 	const pushLog = useCallback((kind: LogEntry['kind'], message: string, detail?: unknown) => {
 		setLogs(prev => [makeLogEntry(kind, message, detail), ...prev].slice(0, 80));
@@ -80,30 +107,10 @@ export default function App() {
 				setExternalUserId(next.externalUserId);
 				setJwt(next.jwt ?? '');
 
-				await ComRaid.initialize({
-					appId: next.appId,
-					apiBaseURL: next.apiBaseURL,
-					displayForegroundNotifications: true,
-					android: {
-						defaultChannelId: 'comraid-example',
-						defaultChannelName: 'ComRaid Example',
-						smallIconResourceName: 'ic_launcher',
-					},
-					ios: {
-						apnsEnvironment: next.apnsEnvironment,
-						// Same App Group as app.config.ts, shared with the Notification Service Extension.
-						storageSuiteName: 'group.io.comraid.example.comraid',
-					},
-				});
+				await initializeComRaid(next, undefined);
 
 				unsubs.push(
 					onBackgroundMessage(message => pushLog('event', 'backgroundMessage', message)),
-				);
-				unsubs.push(
-					ComRaid.onMessage(message => {
-						setLastMessage(message);
-						pushLog('event', 'onMessage', message);
-					}),
 				);
 				unsubs.push(
 					ComRaid.onNotificationOpenedApp(message => {
@@ -147,6 +154,18 @@ export default function App() {
 			unsubs.forEach(unsub => unsub());
 		};
 	}, [pushLog]);
+
+	// Runs only while the app is open. Once you add it, you decide what to show.
+	useEffect(() => {
+		if (foregroundChoice === 'No handler') return undefined;
+		return ComRaid.onMessage(message => {
+			setLastMessage(message);
+			pushLog('event', 'onMessage', message);
+			handleForegroundMessage(foregroundChoice, message).catch(error =>
+				pushLog('error', foregroundChoice, String(error)),
+			);
+		});
+	}, [foregroundChoice, pushLog]);
 
 	const header = useMemo(() => {
 		if (ready === 'booting') return 'Booting ComRaid…';
@@ -271,6 +290,30 @@ export default function App() {
 						<Text style={styles.mono}>{JSON.stringify(capabilities, null, 2)}</Text>
 					) : null}
 					{token ? <Text style={styles.mono}>token={token}</Text> : null}
+				</Section>
+
+				<Section title="Push while the app is open">
+					<Text style={styles.muted}>onMessage handler</Text>
+					<Choices
+						options={FOREGROUND_CHOICES}
+						selected={foregroundChoice}
+						label={choice => choice}
+						disabled={busy}
+						onSelect={setForegroundChoice}
+					/>
+					<Text style={styles.muted}>displayForegroundNotifications</Text>
+					<Choices
+						options={FOREGROUND_SETTINGS}
+						selected={foregroundSetting}
+						label={setting => (setting === undefined ? 'Not set' : String(setting))}
+						disabled={busy}
+						onSelect={setting =>
+							run(`displayForegroundNotifications: ${setting ?? 'not set'}`, async () => {
+								await initializeComRaid(config!, setting);
+								setForegroundSetting(setting);
+							})
+						}
+					/>
 				</Section>
 
 				<Section title="4. Receive / present / ACKs">
@@ -579,6 +622,39 @@ function Row({
 	);
 }
 
+function Choices<T>({
+	options,
+	selected,
+	label,
+	disabled,
+	onSelect,
+}: {
+	options: readonly T[];
+	selected: T;
+	label: (option: T) => string;
+	disabled?: boolean;
+	onSelect: (option: T) => void;
+}) {
+	return (
+		<View style={styles.choices}>
+			{options.map(option => (
+				<Pressable
+					key={label(option)}
+					accessibilityRole="button"
+					accessibilityState={{ selected: option === selected }}
+					disabled={disabled}
+					onPress={() => onSelect(option)}
+					style={[styles.choice, option === selected && styles.choiceSelected]}
+				>
+					<Text style={[styles.choiceLabel, option === selected && styles.choiceLabelSelected]}>
+						{label(option)}
+					</Text>
+				</Pressable>
+			))}
+		</View>
+	);
+}
+
 function Field({
 	label,
 	value,
@@ -657,6 +733,17 @@ const styles = StyleSheet.create({
 	buttonPressed: { opacity: 0.85 },
 	buttonDisabled: { opacity: 0.4 },
 	buttonLabel: { color: '#fff', fontWeight: '600', fontSize: 13 },
+	choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+	choice: {
+		borderWidth: 1,
+		borderColor: '#0B1F33',
+		borderRadius: 999,
+		paddingVertical: 8,
+		paddingHorizontal: 12,
+	},
+	choiceSelected: { backgroundColor: '#0B1F33' },
+	choiceLabel: { color: '#0B1F33', fontSize: 13 },
+	choiceLabelSelected: { color: '#fff' },
 	field: { gap: 4 },
 	fieldLabel: { fontSize: 12, color: '#475467' },
 	input: {

@@ -23,6 +23,7 @@ function mockNative(overrides = {}) {
 		acknowledgeDelivered: [],
 		getToken: 0,
 		setBackgroundHandlerRegistered: [],
+		setForegroundHandlerRegistered: [],
 		addListener: [],
 		removeListeners: [],
 	};
@@ -63,6 +64,9 @@ function mockNative(overrides = {}) {
 		},
 		setBackgroundHandlerRegistered: async registered => {
 			calls.setBackgroundHandlerRegistered.push(registered);
+		},
+		setForegroundHandlerRegistered: async registered => {
+			calls.setForegroundHandlerRegistered.push(registered);
 		},
 		addListener: eventName => {
 			calls.addListener.push(eventName);
@@ -339,6 +343,54 @@ test('initialize passes foreground display opt-out to native configure', async (
 	assert.equal(args[0], 'cr_app_test');
 	assert.equal(args[7], false);
 	assert.equal(args[8], '');
+});
+
+test('initialize tells native when displayForegroundNotifications is not set', async () => {
+	const { createComRaid } = await loadCreateComRaid();
+	const { native, calls } = mockNative();
+	const api = createComRaid(native, mockEvents().bus);
+	await api.initialize({ appId: 'cr_app_test' });
+	await api.initialize({ appId: 'cr_app_test', displayForegroundNotifications: undefined });
+	await api.initialize({ appId: 'cr_app_test', displayForegroundNotifications: true });
+	assert.deepEqual(
+		calls.configure.map(args => args[7]),
+		[null, null, true],
+	);
+});
+
+test('native hears about the first onMessage handler added and the last one removed', async () => {
+	const { createComRaid, EVENT_MESSAGE } = await loadCreateComRaid();
+	const { native, calls } = mockNative();
+	const { bus, emit } = mockEvents();
+	const api = createComRaid(native, bus);
+	const told = calls.setForegroundHandlerRegistered;
+	const seen = [];
+	assert.deepEqual(told, []);
+
+	const removeFirst = api.onMessage(() => seen.push('first'));
+	const removeSecond = api.onMessage(() => seen.push('second'));
+	assert.deepEqual(told, [true]);
+	emit(EVENT_MESSAGE, { title: 'Hi', data: {} });
+	assert.deepEqual(seen, ['first', 'second']);
+
+	removeFirst();
+	removeFirst(); // twice must not count as removing the second
+	assert.deepEqual(told, [true]);
+	removeSecond();
+	assert.deepEqual(told, [true, false]);
+
+	api.onMessage(() => {});
+	assert.deepEqual(told, [true, false, true]);
+});
+
+test('other listeners do not count as an onMessage handler', async () => {
+	const { createComRaid } = await loadCreateComRaid();
+	const { native, calls } = mockNative();
+	const api = createComRaid(native, mockEvents().bus);
+	api.setBackgroundMessageHandler(() => {});
+	api.onNotificationOpenedApp(() => {});
+	api.onTokenRefresh(() => {});
+	assert.deepEqual(calls.setForegroundHandlerRegistered, []);
 });
 
 test('presentNotification serializes every presentation field', async () => {

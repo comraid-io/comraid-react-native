@@ -76,6 +76,8 @@ The ids are made up, so the server will not accept their ACKs.
 5. Send a Message from the dashboard or `@comraid/node` to that External user ID
 6. Watch **onMessage** / **onNotificationOpenedApp** / background logs
 
+Under **Push while the app is open**, choose what the `onMessage` handler does (show it, own popup, Local notification, ignore, or no handler) and the value of `displayForegroundNotifications`, then send a push with the app open.
+
 `setBackgroundMessageHandler` is registered in [`index.ts`](./index.ts) before the root component mounts.
 
 ## Image and sound
@@ -97,6 +99,7 @@ To hear it on a push:
 | `index.ts` | Background message handler + root register |
 | `plugins/with-chime.js` | Bundles the test sound |
 | `app.config.ts` | Expo config + `@comraid/react-native` plugin |
+| `src/foreground.ts` | What to do with a push while the app is open |
 | `src/config.ts` | `EXPO_PUBLIC_*` loader |
 | `.env.example` | Required env vars |
 

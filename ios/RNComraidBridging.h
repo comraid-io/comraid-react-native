@@ -20,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)getInitialNotificationWithCompletion:(void (^ _Nonnull)(NSDictionary * _Nullable, NSError * _Nullable))completion;
 - (void)presentNotificationWithMessageJson:(NSString * _Nonnull)messageJson completion:(void (^ _Nonnull)(NSError * _Nullable))completion;
 - (void)setBackgroundHandlerRegistered:(BOOL)registered completion:(void (^ _Nonnull)(NSError * _Nullable))completion;
+- (void)setForegroundHandlerRegistered:(BOOL)registered completion:(void (^ _Nonnull)(NSError * _Nullable))completion;
 - (void)registerWithCompletion:(void (^ _Nonnull)(NSError * _Nullable))completion;
 - (void)loginWithExternalUserId:(NSString * _Nonnull)externalUserId jwt:(NSString * _Nullable)jwt completion:(void (^ _Nonnull)(NSError * _Nullable))completion;
 - (void)logoutWithCompletion:(void (^ _Nonnull)(NSError * _Nullable))completion;
